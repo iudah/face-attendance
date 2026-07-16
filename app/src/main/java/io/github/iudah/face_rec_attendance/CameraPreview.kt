@@ -2,9 +2,11 @@ package io.github.iudah.face_rec_attendance
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -34,16 +36,17 @@ fun CameraPreview() {
   val lifecycleOwner = LocalLifecycleOwner.current
   var hasPermission by remember {
     mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                    PackageManager.PERMISSION_GRANTED
+      ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+        PackageManager.PERMISSION_GRANTED
     )
   }
 
   // Request cam permission
   val permissionLauncher =
-          rememberLauncherForActivityResult(
-                  contract = ActivityResultContracts.RequestPermission()
-          ) { isGranted -> hasPermission = isGranted }
+    rememberLauncherForActivityResult(contract = ActivityResultContracts.RequestPermission()) {
+      isGranted ->
+      hasPermission = isGranted
+    }
 
   LaunchedEffect(Unit) {
     if (!hasPermission) {
@@ -54,31 +57,47 @@ fun CameraPreview() {
   Box(modifier = Modifier.fillMaxSize()) {
     if (hasPermission) {
       AndroidView(
-              factory = { ctx ->
-                PreviewView(ctx).apply {
-                  // Set up cam
-                  val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                  cameraProviderFuture.addListener(
-                          {
-                            val cameraProvider = cameraProviderFuture.get()
-                            val preview =
-                                    Preview.Builder().build().also {
-                                      it.setSurfaceProvider(surfaceProvider)
-                                    }
-                            val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-                            cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview)
-                          },
-                          ContextCompat.getMainExecutor(ctx),
-                  )
-                }
+        factory = { ctx ->
+          PreviewView(ctx).apply {
+            // Set up cam
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+            cameraProviderFuture.addListener(
+              {
+                val cameraProvider = cameraProviderFuture.get()
+                val preview =
+                  Preview.Builder().build().also { it.setSurfaceProvider(surfaceProvider) }
+                val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+                val imageAnalysis =
+                  ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                    .also { analysis ->
+                      analysis.setAnalyzer(
+                        ContextCompat.getMainExecutor(ctx),
+                        AttFaceAnalyzer { faces ->
+                          Toast.makeText(ctx, "Detected ${faces.size} faces.", Toast.LENGTH_SHORT)
+                            .show()
+                        }
+                      )
+                    }
+                cameraProvider.bindToLifecycle(
+                  lifecycleOwner,
+                  cameraSelector,
+                  preview,
+                  imageAnalysis
+                )
               },
-              modifier = Modifier.fillMaxSize(),
+              ContextCompat.getMainExecutor(ctx)
+            )
+          }
+        },
+        modifier = Modifier.fillMaxSize()
       )
     } else {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
-                modifier = Modifier.padding(bottom = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+          modifier = Modifier.padding(bottom = 32.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
         ) {
           Text("Camera permission required.", modifier = Modifier.padding(bottom = 16.dp))
           Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
