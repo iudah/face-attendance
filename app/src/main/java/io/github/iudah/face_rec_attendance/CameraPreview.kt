@@ -2,19 +2,14 @@ package io.github.iudah.face_rec_attendance
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.face.Face
 
 @Composable
 fun CameraPreview() {
@@ -40,6 +35,7 @@ fun CameraPreview() {
         PackageManager.PERMISSION_GRANTED
     )
   }
+  var detectedFaces by remember { mutableStateOf<List<Face>>(emptyList()) }
 
   // Request cam permission
   val permissionLauncher =
@@ -56,48 +52,18 @@ fun CameraPreview() {
 
   Box(modifier = Modifier.fillMaxSize()) {
     if (hasPermission) {
-      AndroidView(
-        factory = { ctx ->
-          PreviewView(ctx).apply {
-            // Set up cam
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-            cameraProviderFuture.addListener(
-              {
-                val cameraProvider = cameraProviderFuture.get()
-                val preview =
-                  Preview.Builder().build().also { it.setSurfaceProvider(surfaceProvider) }
-                val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-                val imageAnalysis =
-                  ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .also { analysis ->
-                      analysis.setAnalyzer(
-                        ContextCompat.getMainExecutor(ctx),
-                        AttFaceAnalyzer { faces ->
-                          Toast.makeText(ctx, "Detected ${faces.size} faces.", Toast.LENGTH_SHORT)
-                            .show()
-                        }
-                      )
-                    }
-                cameraProvider.bindToLifecycle(
-                  lifecycleOwner,
-                  cameraSelector,
-                  preview,
-                  imageAnalysis
-                )
-              },
-              ContextCompat.getMainExecutor(ctx)
-            )
-          }
-        },
-        modifier = Modifier.fillMaxSize()
-      )
+      CameraPreviewView(lifecycleOwner = lifecycleOwner) { faces -> detectedFaces = faces }
+
+      FaceOverlay(detectedFaces)
+
+      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Surface { Text("Faces Detected: ${detectedFaces.size}") }
+      }
     } else {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
           modifier = Modifier.padding(bottom = 32.dp),
-          horizontalAlignment = Alignment.CenterHorizontally
+          horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Text("Camera permission required.", modifier = Modifier.padding(bottom = 16.dp))
           Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
