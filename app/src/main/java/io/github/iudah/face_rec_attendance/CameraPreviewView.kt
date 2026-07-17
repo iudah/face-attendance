@@ -28,7 +28,7 @@ fun CameraPreviewView(lifecycleOwner: LifecycleOwner, analyzer: (List<Face>) -> 
         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
         cameraProviderFuture.addListener(
           {
-            val imageSize = Size(1080, 1920)
+            val imageSize = Size(720, 1280)
             val cameraProvider = cameraProviderFuture.get()
             val preview =
               Preview.Builder().setDefaultResolution(imageSize).build().also {
