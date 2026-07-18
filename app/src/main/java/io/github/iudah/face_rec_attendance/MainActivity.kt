@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import io.github.iudah.face_rec_attendance.camera.CameraPreview
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {

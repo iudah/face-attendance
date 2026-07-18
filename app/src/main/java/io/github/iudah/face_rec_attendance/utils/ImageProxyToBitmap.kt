@@ -1,4 +1,4 @@
-package io.github.iudah.face_rec_attendance
+package io.github.iudah.face_rec_attendance.utils
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

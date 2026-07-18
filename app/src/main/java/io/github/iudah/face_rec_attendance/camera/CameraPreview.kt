@@ -1,4 +1,4 @@
-package io.github.iudah.face_rec_attendance
+package io.github.iudah.face_rec_attendance.camera
 
 import android.Manifest
 import android.content.pm.PackageManager

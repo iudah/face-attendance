@@ -1,5 +1,6 @@
-package io.github.iudah.face_rec_attendance
+package io.github.iudah.face_rec_attendance.camera
 
+import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -9,6 +10,7 @@ import androidx.camera.view.transform.ImageProxyTransformFactory
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import io.github.iudah.face_rec_attendance.utils.imageProxyToBitmap
 
 class AttFaceAnalyzer(
   private val onFacesDetected: (List<RectF>) -> Unit,
@@ -38,9 +40,8 @@ class AttFaceAnalyzer(
         .apply { isUsingRotationDegrees = true }
         .getOutputTransform(imageProxy)
 
-    // transform?.let { nonNullTransform ->
-    // val coordTransform = CoordinateTransform(imageTransform, nonNullTransform)
     val coordTransform = CoordinateTransform(imageTransform, transform)
+    val bitmap = imageProxyToBitmap(imageProxy)
 
     detector
       .process(inputImage)
@@ -54,12 +55,27 @@ class AttFaceAnalyzer(
             rect
           }
         onFacesDetected(facesRects)
+
+        val targetWidth = 112
+        val targetHeight = 112
+        val crops =
+          facesRects.map { rect ->
+            val left = rect.left.toInt()
+            val top = rect.top.toInt()
+            val right = rect.right.toInt()
+            val bottom = rect.bottom.toInt()
+
+            val crop = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
+            val scaled = Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true)
+            crop.recycle()
+
+            scaled
+          }
         imageProxy.close()
       }
       .addOnFailureListener { e ->
         e.printStackTrace()
         imageProxy.close()
       }
-    // }
   }
 }
