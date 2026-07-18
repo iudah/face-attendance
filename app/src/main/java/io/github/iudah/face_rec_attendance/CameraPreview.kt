@@ -2,6 +2,7 @@ package io.github.iudah.face_rec_attendance
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.RectF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.google.mlkit.vision.face.Face
 
 @Composable
 fun CameraPreview() {
@@ -35,7 +35,7 @@ fun CameraPreview() {
         PackageManager.PERMISSION_GRANTED
     )
   }
-  var detectedFaces by remember { mutableStateOf<List<Face>>(emptyList()) }
+  var detectedFacesRects by remember { mutableStateOf<List<RectF>>(emptyList()) }
 
   // Request cam permission
   val permissionLauncher =
@@ -52,12 +52,14 @@ fun CameraPreview() {
 
   Box(modifier = Modifier.fillMaxSize()) {
     if (hasPermission) {
-      CameraPreviewView(lifecycleOwner = lifecycleOwner) { faces -> detectedFaces = faces }
-
-      FaceOverlay(detectedFaces)
+      CameraPreviewView(
+        lifecycleOwner = lifecycleOwner,
+        onFacesDetected = { faces -> detectedFacesRects = faces },
+      )
+      FaceOverlay(detectedFacesRects)
 
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Surface { Text("Faces Detected: ${detectedFaces.size}") }
+        Surface { Text("Faces Detected: ${detectedFacesRects.size}") }
       }
     } else {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

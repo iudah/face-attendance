@@ -1,5 +1,6 @@
 package io.github.iudah.face_rec_attendance
 
+import android.graphics.RectF
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -16,10 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import com.google.mlkit.vision.face.Face
 
 @Composable
-fun CameraPreviewView(lifecycleOwner: LifecycleOwner, analyzer: (List<Face>) -> Unit) {
+fun CameraPreviewView(lifecycleOwner: LifecycleOwner, onFacesDetected: (List<RectF>) -> Unit) {
   AndroidView(
     factory = { ctx ->
       PreviewView(ctx).apply {
@@ -52,7 +52,7 @@ fun CameraPreviewView(lifecycleOwner: LifecycleOwner, analyzer: (List<Face>) -> 
                 .also { analysis ->
                   analysis.setAnalyzer(
                     ContextCompat.getMainExecutor(ctx),
-                    AttFaceAnalyzer(analyzer),
+                    AttFaceAnalyzer(onFacesDetected, this),
                   )
                 }
 

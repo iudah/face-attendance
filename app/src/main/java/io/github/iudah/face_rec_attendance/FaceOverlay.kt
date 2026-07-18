@@ -1,5 +1,6 @@
 package io.github.iudah.face_rec_attendance
 
+import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,17 +12,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.google.mlkit.vision.face.Face
 
 @Composable
-fun FaceOverlay(detectedFaces: List<Face>) {
+fun FaceOverlay(detectedFacesRects: List<RectF>) {
   Canvas(modifier = Modifier.fillMaxSize()) {
-    detectedFaces.forEach { face ->
-      val boundBox = face.boundingBox
-      val left = boundBox.left.toFloat()
-      val top = boundBox.top.toFloat()
-      val width = boundBox.width().toFloat()
-      val height = boundBox.height().toFloat()
+    detectedFacesRects.forEach { rect ->
+      val left = rect.left.coerceIn(0f, size.width)
+      val top = rect.top.coerceIn(0f, size.height)
+      val right = rect.right.coerceIn(left, size.width)
+      val bottom = rect.bottom.coerceIn(top, size.height)
+      val width = right - left
+      val height = bottom - top
       val stroke = 4.dp.toPx()
       drawRect(
         color = Color.White,
