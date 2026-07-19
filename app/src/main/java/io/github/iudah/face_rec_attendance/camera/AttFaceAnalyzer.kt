@@ -14,6 +14,7 @@ import io.github.iudah.face_rec_attendance.utils.imageProxyToBitmap
 
 class AttFaceAnalyzer(
   private val onFacesDetected: (List<RectF>) -> Unit,
+  private val onFacesCropped: (List<Bitmap>) -> Unit,
   private val previewView: PreviewView,
 ) : ImageAnalysis.Analyzer {
   private val options =
@@ -60,17 +61,18 @@ class AttFaceAnalyzer(
         val targetHeight = 112
         val crops =
           facesRects.map { rect ->
-            val left = rect.left.toInt()
-            val top = rect.top.toInt()
-            val right = rect.right.toInt()
-            val bottom = rect.bottom.toInt()
+            val left = rect.left.toInt().coerceIn(0, bitmap.width - 1)
+            val top = rect.top.toInt().coerceIn(0, bitmap.height - 1)
+            val right = rect.right.toInt().coerceIn(left + 1, bitmap.width)
+            val bottom = rect.bottom.toInt().coerceIn(top + 1, bitmap.height)
+            val width = right - left
+            val height = bottom - top
 
-            val crop = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
-            val scaled = Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true)
-            crop.recycle()
-
-            scaled
+            val crop = Bitmap.createBitmap(bitmap, left, top, width, height)
+            Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also { crop.recycle() }
           }
+        onFacesCropped(crops)
+
         imageProxy.close()
       }
       .addOnFailureListener { e ->

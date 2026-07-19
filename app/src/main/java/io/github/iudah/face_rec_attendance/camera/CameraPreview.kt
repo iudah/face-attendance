@@ -2,6 +2,7 @@ package io.github.iudah.face_rec_attendance.camera
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import io.github.iudah.face_rec_attendance.BuildConfig
 
 @Composable
 fun CameraPreview() {
@@ -36,6 +39,7 @@ fun CameraPreview() {
     )
   }
   var detectedFacesRects by remember { mutableStateOf<List<RectF>>(emptyList()) }
+  val faceCrops = remember { mutableStateListOf<Bitmap>() }
 
   // Request cam permission
   val permissionLauncher =
@@ -55,12 +59,26 @@ fun CameraPreview() {
       CameraPreviewView(
         lifecycleOwner = lifecycleOwner,
         onFacesDetected = { faces -> detectedFacesRects = faces },
+        onFacesCropped = { crops ->
+          if (BuildConfig.DEBUG) {
+            while (faceCrops.size > 8) {
+              val oldest = faceCrops.removeFirst()
+              if (!oldest.isRecycled) {
+                oldest.recycle()
+              }
+            }
+
+            faceCrops.addAll(crops)
+          }
+        },
       )
       FaceOverlay(detectedFacesRects)
 
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Surface { Text("Faces Detected: ${detectedFacesRects.size}") }
       }
+
+      CroppedFaceCarousel(faceCrops)
     } else {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
