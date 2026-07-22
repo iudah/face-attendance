@@ -2,6 +2,7 @@ package io.github.iudah.face_rec_attendance.camera
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.view.transform.CoordinateTransform
@@ -10,12 +11,15 @@ import androidx.camera.view.transform.OutputTransform
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import io.github.iudah.face_rec_attendance.BuildConfig
+import io.github.iudah.face_rec_attendance.embedding.FaceEmbeddingExtractor
 import io.github.iudah.face_rec_attendance.utils.imageProxyToBitmap
 import java.time.Instant
 
 class AttFaceAnalyzer(
   private val onFacesDetected: (List<TrackedFace>) -> Unit,
   private val onFacesCropped: (List<TrackedFace>) -> Unit,
+  private val extractor: FaceEmbeddingExtractor,
 ) : ImageAnalysis.Analyzer {
   private val options =
     FaceDetectorOptions.Builder()
@@ -25,6 +29,7 @@ class AttFaceAnalyzer(
       .enableTracking()
       .build()
   private val detector = FaceDetection.getClient(options)
+  private val embeddingCache = mutableMapOf<Int, FloatArray>()
 
   private var previewViewTransform: OutputTransform? = null
 
@@ -78,15 +83,32 @@ class AttFaceAnalyzer(
 
             coordTransform.mapRect(rect)
 
+            val faceBmp =
+              Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also {
+                crop.recycle()
+              }
+            val faceEmbedding =
+              embeddingCache[trackingId]
+                ?: run {
+                  val emb = extractor.extractEmbedding(faceBmp)
+                  if (emb != null) embeddingCache[trackingId] = emb
+                  emb
+                }
+
+            if (BuildConfig.DEBUG) {
+              Log.d(
+                "AttFaceEmbedding",
+                "Vector size: ${faceEmbedding?.size}, first three ${faceEmbedding?.take(3)}",
+              )
+            }
+
             TrackedFace(
               faceRect = rect,
               eyesOpen = leftEyeOpenProb > 0.5f && rightEyeOpenProb > 0.5f,
               trackingId = trackingId,
-              face =
-                Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also {
-                  crop.recycle()
-                },
               lastSeen = Instant.now(),
+              face = faceBmp,
+              embedding = faceEmbedding,
             )
           }
         onFacesDetected(facesRects_)

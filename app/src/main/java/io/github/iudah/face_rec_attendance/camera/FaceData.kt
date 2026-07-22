@@ -11,4 +11,5 @@ data class TrackedFace(
   val eyesOpen: Boolean,
   var blinked: Boolean = false,
   var lastSeen: Instant,
+  val embedding: FloatArray?,
 )

@@ -17,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import io.github.iudah.face_rec_attendance.embedding.FaceEmbeddingExtractor
 import java.util.concurrent.Executors
 
 @Composable
 fun CameraPreviewView(
   lifecycleOwner: LifecycleOwner,
+  extractor: FaceEmbeddingExtractor,
   onFacesDetected: (List<TrackedFace>) -> Unit,
   onFacesCropped: (List<TrackedFace>) -> Unit,
 ) {
@@ -49,7 +51,7 @@ fun CameraPreviewView(
                   )
                 )
                 .build()
-            val analyzer = AttFaceAnalyzer(onFacesDetected, onFacesCropped)
+            val analyzer = AttFaceAnalyzer(onFacesDetected, onFacesCropped, extractor)
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
               ContextCompat.getMainExecutor(ctx).execute {
                 Log.d("AttFaceAnalyzer", "Layout changed")

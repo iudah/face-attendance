@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.iudah.face_rec_attendance.BuildConfig
+import io.github.iudah.face_rec_attendance.embedding.FaceEmbeddingExtractor
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -39,8 +41,12 @@ fun CameraPreview() {
         PackageManager.PERMISSION_GRANTED
     )
   }
+
   var detectedFacesRects by remember { mutableStateOf<List<TrackedFace>>(emptyList()) }
   val faceCropsData = remember { mutableStateMapOf<Int, TrackedFace>() }
+  val extractor = FaceEmbeddingExtractor
+  extractor.initialize(context)
+  DisposableEffect(Unit) { onDispose { extractor.close() } }
 
   // Request cam permission
   val permissionLauncher =
@@ -59,6 +65,7 @@ fun CameraPreview() {
     if (hasPermission) {
       CameraPreviewView(
         lifecycleOwner = lifecycleOwner,
+        extractor = extractor,
         onFacesDetected = { faces ->
           ContextCompat.getMainExecutor(context).execute { detectedFacesRects = faces }
         },

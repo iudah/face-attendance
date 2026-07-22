@@ -63,6 +63,7 @@ dependencies {
   implementation("androidx.camera:camera-view:1.4.0")
 
   implementation("com.google.mlkit:face-detection:16.1.6")
+  implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
