@@ -1,6 +1,5 @@
 package io.github.iudah.face_rec_attendance.camera
 
-import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,9 +13,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun FaceOverlay(detectedFacesRects: List<RectF>) {
+fun FaceOverlay(detectedFacesRects: List<TrackedFace>) {
   Canvas(modifier = Modifier.fillMaxSize()) {
-    detectedFacesRects.forEach { rect ->
+    detectedFacesRects.forEach { faceData ->
+      val rect = faceData.faceRect
       val left = rect.left.coerceIn(0f, size.width)
       val top = rect.top.coerceIn(0f, size.height)
       val right = rect.right.coerceIn(left, size.width)

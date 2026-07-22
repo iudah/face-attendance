@@ -1,7 +1,6 @@
 package io.github.iudah.face_rec_attendance.camera
 
-import android.graphics.Bitmap
-import android.graphics.RectF
+import android.util.Log
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -23,8 +22,8 @@ import java.util.concurrent.Executors
 @Composable
 fun CameraPreviewView(
   lifecycleOwner: LifecycleOwner,
-  onFacesDetected: (List<RectF>) -> Unit,
-  onFacesCropped: (List<Bitmap>) -> Unit,
+  onFacesDetected: (List<TrackedFace>) -> Unit,
+  onFacesCropped: (List<TrackedFace>) -> Unit,
 ) {
   AndroidView(
     factory = { ctx ->
@@ -50,16 +49,23 @@ fun CameraPreviewView(
                   )
                 )
                 .build()
+            val analyzer = AttFaceAnalyzer(onFacesDetected, onFacesCropped)
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+              ContextCompat.getMainExecutor(ctx).execute {
+                Log.d("AttFaceAnalyzer", "Layout changed")
+                getOutputTransform()?.let { transform ->
+                  analyzer.updatePreviewTransform(transform)
+                  Log.d("AttFaceAnalyzer", "Layout uped")
+                }
+              }
+            }
             val imageAnalysis =
               ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setResolutionSelector(resolutionSelector)
                 .build()
                 .also { analysis ->
-                  analysis.setAnalyzer(
-                    Executors.newSingleThreadExecutor(),
-                    AttFaceAnalyzer(onFacesDetected, onFacesCropped, this),
-                  )
+                  analysis.setAnalyzer(Executors.newSingleThreadExecutor(), analyzer)
                 }
 
             cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, imageAnalysis)

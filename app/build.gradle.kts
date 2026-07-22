@@ -8,7 +8,7 @@ plugins {
 
 android {
   namespace = "io.github.iudah.face_rec_attendance"
-  compileSdk = 34
+  compileSdk = 35
 
   defaultConfig {
     applicationId = "io.github.iudah.face_rec_attendance"
@@ -48,7 +48,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
-  implementation(platform("androidx.compose:compose-bom:2024.08.00"))
+  implementation(platform("androidx.compose:compose-bom:2026.06.00"))
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.ui:ui-graphics")
   implementation("androidx.compose.ui:ui-text-google-fonts")

@@ -4,29 +4,36 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import androidx.camera.view.PreviewView
 import androidx.camera.view.transform.CoordinateTransform
 import androidx.camera.view.transform.ImageProxyTransformFactory
+import androidx.camera.view.transform.OutputTransform
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import io.github.iudah.face_rec_attendance.utils.imageProxyToBitmap
+import java.time.Instant
 
 class AttFaceAnalyzer(
-  private val onFacesDetected: (List<RectF>) -> Unit,
-  private val onFacesCropped: (List<Bitmap>) -> Unit,
-  private val previewView: PreviewView,
+  private val onFacesDetected: (List<TrackedFace>) -> Unit,
+  private val onFacesCropped: (List<TrackedFace>) -> Unit,
 ) : ImageAnalysis.Analyzer {
   private val options =
     FaceDetectorOptions.Builder()
       .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
       .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
       .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+      .enableTracking()
       .build()
   private val detector = FaceDetection.getClient(options)
 
+  private var previewViewTransform: OutputTransform? = null
+
+  fun updatePreviewTransform(transform: OutputTransform) {
+    previewViewTransform = transform
+  }
+
   override fun analyze(imageProxy: ImageProxy) {
-    val transform = previewView.getOutputTransform() ?: return
+    val transform = previewViewTransform ?: return
 
     val mediaImage =
       imageProxy.image
@@ -47,32 +54,43 @@ class AttFaceAnalyzer(
     detector
       .process(inputImage)
       .addOnSuccessListener { faces ->
-        val facesRects =
+        val targetWidth = 112
+        val targetHeight = 112
+        val facesRects_ =
           faces.map { face ->
             val boundBox = face.boundingBox
             val rect = RectF(boundBox)
 
-            coordTransform.mapRect(rect)
-            rect
-          }
-        onFacesDetected(facesRects)
+            val padding = 10f
 
-        val targetWidth = 112
-        val targetHeight = 112
-        val crops =
-          facesRects.map { rect ->
-            val left = rect.left.toInt().coerceIn(0, bitmap.width - 1)
-            val top = rect.top.toInt().coerceIn(0, bitmap.height - 1)
-            val right = rect.right.toInt().coerceIn(left + 1, bitmap.width)
-            val bottom = rect.bottom.toInt().coerceIn(top + 1, bitmap.height)
+            val left = (rect.left - padding).toInt().coerceIn(0, bitmap.width - 1)
+            val top = (rect.top - padding).toInt().coerceIn(0, bitmap.height - 1)
+            val right = (rect.right - padding).toInt().coerceIn(left + 1, bitmap.width)
+            val bottom = (rect.bottom - padding).toInt().coerceIn(top + 1, bitmap.height)
             val width = right - left
             val height = bottom - top
 
             val crop = Bitmap.createBitmap(bitmap, left, top, width, height)
-            Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also { crop.recycle() }
-          }
-        onFacesCropped(crops)
 
+            val leftEyeOpenProb = face.getLeftEyeOpenProbability() ?: 0f
+            val rightEyeOpenProb = face.getRightEyeOpenProbability() ?: 0f
+            val trackingId: Int = face.trackingId ?: -1
+
+            coordTransform.mapRect(rect)
+
+            TrackedFace(
+              faceRect = rect,
+              eyesOpen = leftEyeOpenProb > 0.5f && rightEyeOpenProb > 0.5f,
+              trackingId = trackingId,
+              face =
+                Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also {
+                  crop.recycle()
+                },
+              lastSeen = Instant.now(),
+            )
+          }
+        onFacesDetected(facesRects_)
+        onFacesCropped(facesRects_)
         imageProxy.close()
       }
       .addOnFailureListener { e ->

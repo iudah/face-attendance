@@ -2,8 +2,6 @@ package io.github.iudah.face_rec_attendance.camera
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.RectF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -16,17 +14,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.iudah.face_rec_attendance.BuildConfig
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.delay
 
 @Composable
 fun CameraPreview() {
@@ -38,8 +39,8 @@ fun CameraPreview() {
         PackageManager.PERMISSION_GRANTED
     )
   }
-  var detectedFacesRects by remember { mutableStateOf<List<RectF>>(emptyList()) }
-  val faceCrops = remember { mutableStateListOf<Bitmap>() }
+  var detectedFacesRects by remember { mutableStateOf<List<TrackedFace>>(emptyList()) }
+  val faceCropsData = remember { mutableStateMapOf<Int, TrackedFace>() }
 
   // Request cam permission
   val permissionLauncher =
@@ -58,17 +59,38 @@ fun CameraPreview() {
     if (hasPermission) {
       CameraPreviewView(
         lifecycleOwner = lifecycleOwner,
-        onFacesDetected = { faces -> detectedFacesRects = faces },
+        onFacesDetected = { faces ->
+          ContextCompat.getMainExecutor(context).execute { detectedFacesRects = faces }
+        },
         onFacesCropped = { crops ->
           if (BuildConfig.DEBUG) {
-            while (faceCrops.size > 8) {
-              val oldest = faceCrops.removeFirst()
-              if (!oldest.isRecycled) {
-                oldest.recycle()
+            ContextCompat.getMainExecutor(context).execute {
+              val now = Instant.now()
+
+              crops.forEach { crop ->
+                val oldface = faceCropsData[crop.trackingId]
+                if (oldface != null) {
+                  faceCropsData.remove(crop.trackingId)
+                  oldface.face?.let {
+                    if (!it.isRecycled && crop.face != it) {
+                      it.recycle()
+                    }
+                  }
+                  crop.blinked =
+                    if (oldface.blinked) {
+                      oldface.blinked
+                    } else {
+                      oldface.eyesOpen != crop.eyesOpen
+                    }
+                }
+
+                faceCropsData[crop.trackingId] = crop
+
+                faceCropsData.entries.removeAll { entry ->
+                  Duration.between(entry.value.lastSeen, now).seconds > 2
+                }
               }
             }
-
-            faceCrops.addAll(crops)
           }
         },
       )
@@ -78,7 +100,7 @@ fun CameraPreview() {
         Surface { Text("Faces Detected: ${detectedFacesRects.size}") }
       }
 
-      CroppedFaceCarousel(faceCrops)
+      CroppedFaceCarousel(faceCropsData.entries.map { it.value }.toSet())
     } else {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
@@ -88,6 +110,20 @@ fun CameraPreview() {
           Text("Camera permission required.", modifier = Modifier.padding(bottom = 16.dp))
           Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
             Text("Tap to retry")
+          }
+        }
+      }
+    }
+  }
+
+  // clean-up for when no face is beingng processsed  onr onFacesCropped is unreachable
+  LaunchedEffect(Unit) {
+    if (BuildConfig.DEBUG) {
+      while (true) {
+        delay(2000)
+        ContextCompat.getMainExecutor(context).execute {
+          faceCropsData.entries.removeAll { entry ->
+            Duration.between(entry.value.lastSeen, Instant.now()).seconds > 2
           }
         }
       }
