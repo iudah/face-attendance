@@ -18,6 +18,7 @@ object FaceEmbeddingExtractor {
     if (inferenceInterpreter == null) {
       val modelBuffer = loadModelFile(context)
       inferenceInterpreter = Interpreter(modelBuffer)
+      warmUp()
     }
   }
 
@@ -35,12 +36,26 @@ object FaceEmbeddingExtractor {
   }
 
   fun extractEmbedding(sizedBitmap: Bitmap): FloatArray? {
-    val interpreter = inferenceInterpreter ?: return null
+    if (sizedBitmap.isRecycled) return null
+    val bitmap =
+      if (sizedBitmap.width != 112 || sizedBitmap.height != 112) {
+        Bitmap.createScaledBitmap(sizedBitmap, 112, 112, true)
+      } else sizedBitmap
 
+    val inputBuffer = bitmapToFloatBuffer(bitmap)
+
+    if (bitmap != sizedBitmap && !bitmap.isRecycled()) {
+      bitmap.recycle()
+    }
+
+    return computeEmbedding(inputBuffer)
+  }
+
+  fun computeEmbedding(inputBuffer: ByteBuffer): FloatArray? {
     val embeddingSize = 192
-    val inputBuffer = bitmapToFloatBuffer(sizedBitmap)
     val outputBuffer = Array(1) { FloatArray(embeddingSize) }
 
+    val interpreter = inferenceInterpreter ?: return null
     interpreter.run(inputBuffer, outputBuffer)
 
     return outputBuffer[0]
@@ -67,6 +82,23 @@ object FaceEmbeddingExtractor {
     }
 
     return buffer
+  }
+
+  fun warmUp(): Unit {
+    val width = 112
+    val height = 112
+    val buffer = ByteBuffer.allocateDirect(4 * width * height * 3)
+    buffer.order(ByteOrder.nativeOrder())
+
+    val pixels = width * height
+
+    for (pxl in 0 until pixels) {
+      buffer.putFloat(1f)
+      buffer.putFloat(1f)
+      buffer.putFloat(1f)
+    }
+
+    computeEmbedding(buffer)
   }
 
   fun close() {

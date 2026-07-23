@@ -37,6 +37,10 @@ class AttFaceAnalyzer(
     previewViewTransform = transform
   }
 
+  fun evictEmbedding(trackingId: Int) {
+    embeddingCache.remove(trackingId)
+  }
+
   override fun analyze(imageProxy: ImageProxy) {
     val transform = previewViewTransform ?: return
 

@@ -42,6 +42,7 @@ fun CameraPreview() {
     )
   }
 
+  var evictEmbedding: ((Int) -> Unit)? = null
   var detectedFacesRects by remember { mutableStateOf<List<TrackedFace>>(emptyList()) }
   val faceCropsData = remember { mutableStateMapOf<Int, TrackedFace>() }
   val extractor = FaceEmbeddingExtractor
@@ -66,6 +67,7 @@ fun CameraPreview() {
       CameraPreviewView(
         lifecycleOwner = lifecycleOwner,
         extractor = extractor,
+        setEmbeddingEvictor = { callback -> if (evictEmbedding == null) evictEmbedding = callback },
         onFacesDetected = { faces ->
           ContextCompat.getMainExecutor(context).execute { detectedFacesRects = faces }
         },
@@ -94,7 +96,10 @@ fun CameraPreview() {
                 faceCropsData[crop.trackingId] = crop
 
                 faceCropsData.entries.removeAll { entry ->
-                  Duration.between(entry.value.lastSeen, now).seconds > 2
+                  if (Duration.between(entry.value.lastSeen, now).seconds > 2) {
+                    evictEmbedding?.invoke(entry.value.trackingId)
+                    true
+                  } else false
                 }
               }
             }
@@ -130,7 +135,10 @@ fun CameraPreview() {
         delay(2000)
         ContextCompat.getMainExecutor(context).execute {
           faceCropsData.entries.removeAll { entry ->
-            Duration.between(entry.value.lastSeen, Instant.now()).seconds > 2
+            if (Duration.between(entry.value.lastSeen, Instant.now()).seconds > 2) {
+              evictEmbedding?.invoke(entry.value.trackingId)
+              true
+            } else false
           }
         }
       }

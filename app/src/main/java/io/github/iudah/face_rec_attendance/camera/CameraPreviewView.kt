@@ -26,6 +26,7 @@ fun CameraPreviewView(
   extractor: FaceEmbeddingExtractor,
   onFacesDetected: (List<TrackedFace>) -> Unit,
   onFacesCropped: (List<TrackedFace>) -> Unit,
+  setEmbeddingEvictor: ((Int) -> Unit) -> Unit,
 ) {
   AndroidView(
     factory = { ctx ->
@@ -52,6 +53,7 @@ fun CameraPreviewView(
                 )
                 .build()
             val analyzer = AttFaceAnalyzer(onFacesDetected, onFacesCropped, extractor)
+            setEmbeddingEvictor { trackingId -> analyzer.evictEmbedding(trackingId) }
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
               ContextCompat.getMainExecutor(ctx).execute {
                 Log.d("AttFaceAnalyzer", "Layout changed")
