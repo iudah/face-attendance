@@ -11,19 +11,24 @@ import org.tensorflow.lite.Interpreter
 
 object FaceEmbeddingExtractor {
   // private val context: Context)
+  private val width = 112
+  private val height = 112
   private var inferenceInterpreter: Interpreter? = null
-  private const val modelFilename = "mobilefacenet.tflite"
+  private const val MODEL_FILENAME = "mobilefacenet.tflite"
+  private val buffer =
+    ByteBuffer.allocateDirect(4 * width * height * 3).apply { order(ByteOrder.nativeOrder()) }
 
   fun initialize(context: Context) {
     if (inferenceInterpreter == null) {
       val modelBuffer = loadModelFile(context)
-      inferenceInterpreter = Interpreter(modelBuffer)
+      val options = Interpreter.Options().apply { setNumThreads(4) }
+      inferenceInterpreter = Interpreter(modelBuffer, options)
       warmUp()
     }
   }
 
   private fun loadModelFile(context: Context): MappedByteBuffer {
-    context.assets.openFd(modelFilename).use { assetFileDescriptor ->
+    context.assets.openFd(MODEL_FILENAME).use { assetFileDescriptor ->
       FileInputStream(assetFileDescriptor.fileDescriptor).use { inputStream ->
         val fileChannel = inputStream.channel
         return fileChannel.map(
@@ -62,11 +67,6 @@ object FaceEmbeddingExtractor {
   }
 
   fun bitmapToFloatBuffer(bitmap: Bitmap): ByteBuffer {
-    val width = 112
-    val height = 112
-    val buffer = ByteBuffer.allocateDirect(4 * width * height * 3)
-    buffer.order(ByteOrder.nativeOrder())
-
     val pixels = IntArray(width * height)
     bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
@@ -84,12 +84,7 @@ object FaceEmbeddingExtractor {
     return buffer
   }
 
-  fun warmUp(): Unit {
-    val width = 112
-    val height = 112
-    val buffer = ByteBuffer.allocateDirect(4 * width * height * 3)
-    buffer.order(ByteOrder.nativeOrder())
-
+  fun warmUp() {
     val pixels = width * height
 
     for (pxl in 0 until pixels) {

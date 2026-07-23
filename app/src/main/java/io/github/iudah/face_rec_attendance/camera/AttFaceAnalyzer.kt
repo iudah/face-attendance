@@ -98,7 +98,8 @@ class AttFaceAnalyzer(
         .getOutputTransform(imageProxy)
 
     val coordTransform = CoordinateTransform(imageTransform, transform)
-    val bitmap = imageProxyToBitmap(imageProxy)
+    val unenhancedBitmap = imageProxyToBitmap(imageProxy)
+    val bitmap = enhanceContrast(unenhancedBitmap).also { unenhancedBitmap.recycle() }
 
     detector
       .process(inputImage)
@@ -127,11 +128,10 @@ class AttFaceAnalyzer(
 
             coordTransform.mapRect(rect)
 
-            val unenhancedFaceBmp =
+            val faceBmp =
               Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also {
                 crop.recycle()
               }
-            val faceBmp = enhanceContrast(unenhancedFaceBmp).also { unenhancedFaceBmp.recycle() }
             val faceEmbedding =
               embeddingCache[trackingId]
                 ?: run {
