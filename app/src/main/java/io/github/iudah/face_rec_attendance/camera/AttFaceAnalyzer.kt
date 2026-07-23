@@ -1,6 +1,10 @@
 package io.github.iudah.face_rec_attendance.camera
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.graphics.RectF
 import android.util.Log
 import androidx.camera.core.ImageAnalysis
@@ -39,6 +43,42 @@ class AttFaceAnalyzer(
 
   fun evictEmbedding(trackingId: Int) {
     embeddingCache.remove(trackingId)
+  }
+
+  fun enhanceContrast(bitmap: Bitmap, contrast: Float = 1.2f, brightness: Int = 10): Bitmap {
+    val output =
+      Bitmap.createBitmap(bitmap.width, bitmap.height, bitmap.config ?: Bitmap.Config.ARGB_8888)
+    val cappedBrightness = brightness.coerceIn(-255, 255).toFloat()
+    val canvas = Canvas(output)
+    val paint = Paint()
+    val colormatrix = ColorMatrix()
+    colormatrix.set(
+      floatArrayOf(
+        contrast,
+        0f,
+        0f,
+        0f,
+        cappedBrightness,
+        0f,
+        contrast,
+        0f,
+        0f,
+        cappedBrightness,
+        0f,
+        0f,
+        contrast,
+        0f,
+        cappedBrightness,
+        0f,
+        0f,
+        0f,
+        1f,
+        0f,
+      )
+    )
+    paint.colorFilter = ColorMatrixColorFilter(colormatrix)
+    canvas.drawBitmap(bitmap, 0f, 0f, paint)
+    return output
   }
 
   override fun analyze(imageProxy: ImageProxy) {
@@ -87,10 +127,11 @@ class AttFaceAnalyzer(
 
             coordTransform.mapRect(rect)
 
-            val faceBmp =
+            val unenhancedFaceBmp =
               Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true).also {
                 crop.recycle()
               }
+            val faceBmp = enhanceContrast(unenhancedFaceBmp).also { unenhancedFaceBmp.recycle() }
             val faceEmbedding =
               embeddingCache[trackingId]
                 ?: run {
