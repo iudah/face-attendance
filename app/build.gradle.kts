@@ -16,6 +16,15 @@ android {
     targetSdk = 34
     versionCode = 1
     versionName = "1.0"
+    buildConfigField("Boolean", "TEST_ONE_FACE", "false")
+  }
+
+  buildTypes {
+    debug { buildConfigField("Boolean", "TEST_ONE_FACE", "false") }
+    release {
+      buildConfigField("Boolean", "TEST_ONE_FACE", "false")
+      isMinifyEnabled = true
+    }
   }
 
   buildFeatures {
@@ -68,4 +77,7 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
   implementation("androidx.core:core-ktx:1.12.0")
+
+  // 3FA
+  add("threefaImplementation", "com.google.android.gms:play-services-location:21.3.0")
 }

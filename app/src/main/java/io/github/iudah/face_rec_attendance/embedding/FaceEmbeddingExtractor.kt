@@ -2,6 +2,8 @@ package io.github.iudah.face_rec_attendance.embedding
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
+import io.github.iudah.face_rec_attendance.BuildConfig
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -17,6 +19,8 @@ object FaceEmbeddingExtractor {
   private const val MODEL_FILENAME = "mobilefacenet.tflite"
   private val buffer =
     ByteBuffer.allocateDirect(4 * width * height * 3).apply { order(ByteOrder.nativeOrder()) }
+
+  const val EMBEDDING_SIZE = 192
 
   fun initialize(context: Context) {
     if (inferenceInterpreter == null) {
@@ -57,11 +61,18 @@ object FaceEmbeddingExtractor {
   }
 
   fun computeEmbedding(inputBuffer: ByteBuffer): FloatArray? {
-    val embeddingSize = 192
-    val outputBuffer = Array(1) { FloatArray(embeddingSize) }
+    val outputBuffer = Array(1) { FloatArray(EMBEDDING_SIZE) }
+    var then: Long = 0
+    if (BuildConfig.DEBUG) {
+      then = System.currentTimeMillis()
+    }
 
     val interpreter = inferenceInterpreter ?: return null
     interpreter.run(inputBuffer, outputBuffer)
+
+    if (BuildConfig.DEBUG) {
+      Log.d("InferenceTime", "Inference time: ${System.currentTimeMillis()-then}")
+    }
 
     return outputBuffer[0]
   }
@@ -69,6 +80,8 @@ object FaceEmbeddingExtractor {
   fun bitmapToFloatBuffer(bitmap: Bitmap): ByteBuffer {
     val pixels = IntArray(width * height)
     bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+    buffer.clear()
 
     for (pxl in pixels) {
       val r = ((pxl shr 16) and 0xff) / 255f
@@ -87,6 +100,8 @@ object FaceEmbeddingExtractor {
   fun warmUp() {
     val pixels = width * height
 
+    buffer.clear()
+
     for (pxl in 0 until pixels) {
       buffer.putFloat(1f)
       buffer.putFloat(1f)
@@ -94,6 +109,9 @@ object FaceEmbeddingExtractor {
     }
 
     computeEmbedding(buffer)
+    if (BuildConfig.DEBUG) {
+      Log.d("EmbeddingWarmUp", "Warm up done!")
+    }
   }
 
   fun close() {
