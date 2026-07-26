@@ -1,13 +1,16 @@
 package io.github.iudah.face_rec_attendance.location
 
+import android.app.PendingIntent
 import android.content.Context
 import android.util.Log
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.LocationSettingsStatusCodes
 import com.google.android.gms.location.Priority
 import java.util.concurrent.Executors
 
@@ -24,9 +27,14 @@ object LocationManager {
 
   }*/
 
-  fun initialize(context: Context, onLocationUpdate: (Double, Double) -> Unit) {
+  fun initialize(
+    context: Context,
+    onGPSReady: () -> Unit,
+    onGPSRequired: (PendingIntent) -> Unit,
+    onLocationUpdate: (Double, Double) -> Unit,
+  ) {
+    Log.d("LocMgr", "initing")
     if (initialized) return
-
     fusedLocClient = LocationServices.getFusedLocationProviderClient(context)
 
     locationRequest =
@@ -46,8 +54,18 @@ object LocationManager {
     val client = LocationServices.getSettingsClient(context)
     client
       .checkLocationSettings(locationSettingsRequest)
-      .addOnSuccessListener { Log.d("LocationSettings", "Location settings is valid") }
-      .addOnFailureListener { e -> Log.d("LocationSettings", "Could not get location setting: $e") }
+      .addOnSuccessListener {
+        onGPSReady()
+        Log.d("LocationSettings", "Location settings is valid")
+      }
+      .addOnFailureListener { e ->
+        if (e is ApiException) {
+          if (e.statusCode == LocationSettingsStatusCodes.RESOLUTION_REQUIRED) {
+            e.status?.resolution?.let { onGPSRequired(it) }
+          }
+          Log.d("LocMgr", "Status exception: $e")
+        } else Log.d("LocationSettings", "Could not get location setting: $e")
+      }
 
     initialized = true
     Log.d("LocMgr", "Initialized")

@@ -17,12 +17,17 @@ android {
     versionCode = 1
     versionName = "1.0"
     buildConfigField("Boolean", "TEST_ONE_FACE", "false")
+    buildConfigField("Boolean", "TEST_GPS_ORIGIN", "true")
   }
 
   buildTypes {
-    debug { buildConfigField("Boolean", "TEST_ONE_FACE", "false") }
+    debug {
+      buildConfigField("Boolean", "TEST_ONE_FACE", "false")
+      buildConfigField("Boolean", "TEST_GPS_ORIGIN", "true")
+    }
     release {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
+      buildConfigField("Boolean", "TEST_GPS_ORIGIN", "false")
       isMinifyEnabled = true
     }
   }
