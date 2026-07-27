@@ -2,6 +2,7 @@ package io.github.iudah.face_rec_attendance.location
 
 import android.app.PendingIntent
 import android.content.Context
+import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -31,7 +32,7 @@ object LocationManager {
     context: Context,
     onGPSReady: () -> Unit,
     onGPSRequired: (PendingIntent) -> Unit,
-    onLocationUpdate: (Double, Double) -> Unit,
+    onLocationUpdate: (Double, Double, Boolean) -> Unit,
   ) {
     Log.d("LocMgr", "initing")
     if (initialized) return
@@ -45,7 +46,13 @@ object LocationManager {
     locationCallback =
       object : LocationCallback() {
         override fun onLocationResult(locResult: LocationResult) {
-          locResult.lastLocation?.let { loc -> onLocationUpdate(loc.latitude, loc.longitude) }
+          locResult.lastLocation?.let { loc ->
+            onLocationUpdate(
+              loc.latitude,
+              loc.longitude,
+              if (SDK_INT >= 31) loc.isMock() else loc.isFromMockProvider(),
+            )
+          }
         }
       }
 

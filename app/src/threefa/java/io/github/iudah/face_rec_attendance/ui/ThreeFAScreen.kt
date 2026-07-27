@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +36,8 @@ import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.location.LocationManager
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
 import io.github.iudah.face_rec_attendance.utils.haversineDistance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class ThreeFAActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,12 +54,15 @@ class ThreeFAActivity : ComponentActivity() {
 
 @Composable
 fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
+  val GPS_TIMEOUT = 15000L
   val context = LocalContext.current
   var filteredLat by remember { mutableStateOf(0.0) }
   var filteredLon by remember { mutableStateOf(0.0) }
   val filterAlpha = 0.8
   var numDataPoints by remember { mutableStateOf(0) }
   var hasFirstFix by remember { mutableStateOf(false) }
+  var gpsTimedOut by remember { mutableStateOf(false) }
+  var locationIsMock by remember { mutableStateOf(false) }
 
   var originLat by remember { mutableStateOf(0.0) }
   var originLon by remember { mutableStateOf(0.0) }
@@ -91,6 +97,18 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
     if (!hasLocationPermission) {
       permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
+    val gotFirstFixBeforeTimeout: Boolean? =
+      withTimeoutOrNull(GPS_TIMEOUT) {
+        snapshotFlow { hasFirstFix }.first { it == true }
+        true
+      }
+
+    gotFirstFixBeforeTimeout?.let { timedOut ->
+      if (timedOut) {
+        gpsTimedOut = true
+        LocationManager.stopLiveLocation()
+      }
+    }
   }
 
   LaunchedEffect(hasLocationPermission) {
@@ -99,21 +117,35 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
         context,
         onGPSReady = { gpsIsOn = true },
         onGPSRequired = { sender -> gpsResolutionSender = sender },
-      ) { latitude, longitude ->
-        filteredLat = /*filterAlpha * filteredLat + (1 - filterAlpha) * */ latitude
-        filteredLon = /*filterAlpha * filteredLon + (1 - filterAlpha) * */ longitude
+      ) { latitude, longitude, isMockLocation ->
+        filteredLat = filterAlpha * filteredLat + (1 - filterAlpha) * latitude
+        filteredLon = filterAlpha * filteredLon + (1 - filterAlpha) * longitude
 
-        if (!hasFirstFix) hasFirstFix = true
+        locationIsMock = isMockLocation
+
+        numDataPoints++
+
+        if (!hasFirstFix) {
+          filteredLat = latitude
+          filteredLon = longitude
+
+          hasFirstFix = true
+        }
 
         if (!BuildConfig.TEST_GPS_ORIGIN) {
 
-          numDataPoints++
           if (numDataPoints > 80) {
             LocationManager.stopLiveLocation()
           }
         } else {
           if (originSet) {
-            distanceToOrigin = haversineDistance(filteredLat, filteredLon, originLat, originLon)
+            distanceToOrigin =
+              haversineDistance(
+                lat1 = filteredLat,
+                lon1 = filteredLon,
+                lat2 = originLat,
+                lon2 = originLon,
+              )
             withinRange = distanceToOrigin < 10 // 10 m radius
           } else {
             originLat = latitude
@@ -180,18 +212,23 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center,
         ) {
-          if (hasFirstFix) {
-            Text("Location tracking")
-            Text("Lat: $filteredLat")
-            Text("Lon: $filteredLon")
-            if (BuildConfig.TEST_GPS_ORIGIN) {
-              Text("Distance to origin: $distanceToOrigin m")
-              Text(if (withinRange) "Within range" else "Out of range")
-            } else {
-              Text("Samples: $numDataPoints / 80")
+          when {
+            hasFirstFix && !gpsTimedOut -> {
+              Text("Location tracking")
+              Text("O.Lat: $originLat")
+              Text("O.Lon: $originLon")
+              Text("Lat: $filteredLat")
+              Text("Lon: $filteredLon")
+              Text("Samples: $numDataPoints")
+              if (BuildConfig.TEST_GPS_ORIGIN) {
+                Text("Distance to origin: $distanceToOrigin m")
+                Text(if (withinRange) "Within range" else "Out of range")
+              } else {
+                Text("Samples: $numDataPoints / 80")
+              }
             }
-          } else {
-            Text("Waiting for GPS ...")
+            !hasFirstFix && gpsTimedOut -> Text("GPS timed out. Please, restart app to retry.")
+            else -> Text("Waiting for GPS ...")
           }
         }
       }
