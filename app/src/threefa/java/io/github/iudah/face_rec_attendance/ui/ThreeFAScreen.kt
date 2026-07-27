@@ -26,18 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.location.LocationManager
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
-import io.github.iudah.face_rec_attendance.utils.haversineDistance
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 class ThreeFAActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,9 +59,9 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
   var gpsTimedOut by remember { mutableStateOf(false) }
   var locationIsMock by remember { mutableStateOf(false) }
 
-  var originLat by remember { mutableStateOf(0.0) }
-  var originLon by remember { mutableStateOf(0.0) }
-  var distanceToOrigin by remember { mutableStateOf(0.0) }
+  var targetLat by remember { mutableStateOf(0.0) }
+  var targetLon by remember { mutableStateOf(0.0) }
+  var radius by remember { mutableStateOf(0.0) }
   var withinRange by remember { mutableStateOf(false) }
   var originSet by remember { mutableStateOf(false) }
   var gpsIsOn by remember { mutableStateOf(false) }
@@ -97,25 +92,23 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
     if (!hasLocationPermission) {
       permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
-    val gotFirstFixBeforeTimeout: Boolean? =
-      withTimeoutOrNull(GPS_TIMEOUT) {
-        snapshotFlow { hasFirstFix }.first { it == true }
-        true
-      }
-
-    gotFirstFixBeforeTimeout?.let { timedOut ->
-      if (timedOut) {
-        gpsTimedOut = true
-        LocationManager.stopLiveLocation()
-      }
-    }
   }
 
   LaunchedEffect(hasLocationPermission) {
     if (hasLocationPermission) {
       LocationManager.initialize(
         context,
-        onGPSReady = { gpsIsOn = true },
+        onGPSRequired = { sender ->
+          gpsResolutionSender = sender
+          gpsResolutionSender?.let {
+            locationResolutionLauncher.launch(IntentSenderRequest.Builder(it).build())
+          }
+          gpsIsOn
+        },
+      )
+    }
+  }
+  /*onGPSReady = { gpsIsOn = true },
         onGPSRequired = { sender -> gpsResolutionSender = sender },
       ) { latitude, longitude, isMockLocation ->
         filteredLat = filterAlpha * filteredLat + (1 - filterAlpha) * latitude
@@ -159,7 +152,7 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
 
   // LaunchedEffect(gpsIsOn) {
   if (gpsIsOn) LocationManager.startLiveLocation()
-  // }
+  // */
 
   DisposableEffect(Unit) {
     onDispose {
@@ -212,23 +205,12 @@ fun ThreeFAScreen(modifier: Modifier = Modifier.fillMaxSize()) {
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center,
         ) {
-          when {
-            hasFirstFix && !gpsTimedOut -> {
-              Text("Location tracking")
-              Text("O.Lat: $originLat")
-              Text("O.Lon: $originLon")
-              Text("Lat: $filteredLat")
-              Text("Lon: $filteredLon")
-              Text("Samples: $numDataPoints")
-              if (BuildConfig.TEST_GPS_ORIGIN) {
-                Text("Distance to origin: $distanceToOrigin m")
-                Text(if (withinRange) "Within range" else "Out of range")
-              } else {
-                Text("Samples: $numDataPoints / 80")
-              }
-            }
-            !hasFirstFix && gpsTimedOut -> Text("GPS timed out. Please, restart app to retry.")
-            else -> Text("Waiting for GPS ...")
+          Text("${LocationManager.statusMessage}")
+          if (LocationManager.locationReady()) {
+
+            var location: Pair<Double, Double>?
+            location = LocationManager.getFilteredLocation()
+            val withinRange = LocationManager.isWithinRange(targetLon, targetLat, radius)
           }
         }
       }

@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Build.VERSION.SDK_INT
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -13,29 +15,69 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.LocationSettingsStatusCodes
 import com.google.android.gms.location.Priority
+import io.github.iudah.face_rec_attendance.utils.haversineDistance
 import java.util.concurrent.Executors
 
 object LocationManager {
 
+  private const val GPS_UPDATING = "GPS fetching location."
+  private const val GPS_FINISHED = "GPS finished fetching location."
+  private const val GPS_MOCK_LOCATION = "GPS is using mock location."
+  private const val GPS_DEVICE_OFF = "GPS device is off."
+  private const val GPS_DEVICE_ON = "GPS device is on."
+  private const val GPS_UNKNOWN = "GPS status is unknown."
+
+  var statusMessage = GPS_UNKNOWN
+
   private lateinit var locationRequest: LocationRequest
   private lateinit var locationCallback: LocationCallback
   private lateinit var fusedLocClient: FusedLocationProviderClient
+  private var gpsResolutionSender: PendingIntent? = null
+
+  private var gpsReady = false
+  private var hasLocationPermission = false
+  private var isMockLocation = false
+  private var hasFirstFix = false
+
+  private var filteredLat = 0.0
+  private var filteredLon = 0.0
+  private var filterAlpha = 0.8
+  private var numDataPoints = 80
 
   private var initialized = false
   private val executor = Executors.newSingleThreadExecutor()
 
-  /*init{
+  private lateinit var requestGPS: (PendingIntent) -> Boolean
 
-  }*/
+  private fun setGPSReady(isReady: Boolean) {
+    gpsReady = isReady
+    statusMessage = if (isReady) GPS_DEVICE_ON else GPS_DEVICE_OFF
+  }
 
-  fun initialize(
-    context: Context,
-    onGPSReady: () -> Unit,
-    onGPSRequired: (PendingIntent) -> Unit,
-    onLocationUpdate: (Double, Double, Boolean) -> Unit,
-  ) {
+  fun onLocationUpdate(latitude: Double, longitude: Double) {
+    filteredLat = filterAlpha * filteredLat + (1 - filterAlpha) * latitude
+    filteredLon = filterAlpha * filteredLon + (1 - filterAlpha) * longitude
+
+    numDataPoints++
+
+    if (!hasFirstFix) {
+      filteredLat = latitude
+      filteredLon = longitude
+
+      hasFirstFix = true
+    }
+
+    if (numDataPoints > 80) {
+      LocationManager.stopLiveLocation()
+    }
+  }
+
+  fun initialize(context: Context, onGPSRequired: (PendingIntent) -> Boolean): Boolean {
     Log.d("LocMgr", "initing")
-    if (initialized) return
+    if (initialized) return true
+
+    requestGPS = onGPSRequired
+
     fusedLocClient = LocationServices.getFusedLocationProviderClient(context)
 
     locationRequest =
@@ -47,11 +89,11 @@ object LocationManager {
       object : LocationCallback() {
         override fun onLocationResult(locResult: LocationResult) {
           locResult.lastLocation?.let { loc ->
-            onLocationUpdate(
-              loc.latitude,
-              loc.longitude,
-              if (SDK_INT >= 31) loc.isMock() else loc.isFromMockProvider(),
-            )
+            isMockLocation = if (SDK_INT >= 31) loc.isMock() else loc.isFromMockProvider()
+
+            if (isMockLocation) statusMessage = GPS_MOCK_LOCATION
+
+            onLocationUpdate(loc.latitude, loc.longitude)
           }
         }
       }
@@ -62,13 +104,16 @@ object LocationManager {
     client
       .checkLocationSettings(locationSettingsRequest)
       .addOnSuccessListener {
-        onGPSReady()
+        setGPSReady(true)
         Log.d("LocationSettings", "Location settings is valid")
       }
       .addOnFailureListener { e ->
         if (e is ApiException) {
           if (e.statusCode == LocationSettingsStatusCodes.RESOLUTION_REQUIRED) {
-            e.status?.resolution?.let { onGPSRequired(it) }
+            e.status?.resolution?.let { resolutionSender ->
+              gpsResolutionSender = resolutionSender
+              setGPSReady(onGPSRequired(resolutionSender))
+            }
           }
           Log.d("LocMgr", "Status exception: $e")
         } else Log.d("LocationSettings", "Could not get location setting: $e")
@@ -76,13 +121,18 @@ object LocationManager {
 
     initialized = true
     Log.d("LocMgr", "Initialized")
+    return initialized
   }
 
   private var isUpdating = false
 
-  fun startLiveLocation() {
+  fun startLiveLocation(): Boolean {
     require(initialized) { "LocationManager not initialized yet, call initialize() first." }
-    if (isUpdating) return
+    if (isUpdating) return true
+
+    if (!gpsReady) gpsResolutionSender?.let { setGPSReady(requestGPS(it)) }
+    if (!gpsReady) return false
+
     fusedLocClient
       .requestLocationUpdates(locationRequest, executor, locationCallback)
       .addOnSuccessListener {
@@ -90,11 +140,15 @@ object LocationManager {
         Log.d("Location", "Location updating")
       }
       .addOnFailureListener { e -> Log.d("Location", "Started update: $e") }
+    return true
   }
 
   fun stopLiveLocation() {
     require(initialized) { "LocationManager not initialized yet." }
     if (!isUpdating) return
+
+    statusMessage = GPS_FINISHED
+
     fusedLocClient
       .removeLocationUpdates(locationCallback)
       .addOnSuccessListener {
@@ -102,5 +156,26 @@ object LocationManager {
         Log.d("Location", "Location stopped updating")
       }
       .addOnFailureListener { e -> Log.d("Location", "Failed to stop update: $e") }
+  }
+
+  fun locationReady(): Boolean {
+    if (!initialized) statusMessage = "GPS is uninitialized."
+    if (!gpsReady) statusMessage = GPS_DEVICE_OFF
+
+    return initialized && gpsReady && numDataPoints > 10 && !isMockLocation
+  }
+
+  fun getFilteredLocation(): Pair<Double, Double>? {
+    if (initialized && gpsReady && numDataPoints > 10 && !isMockLocation)
+      return Pair(filteredLon, filteredLat)
+    return null
+  }
+
+  fun isWithinRange(targetLon: Double, targetLat: Double, radius: Double): Boolean {
+    if (!locationReady()) return false
+
+    val distanceToOrigin =
+      haversineDistance(lat1 = filteredLat, lon1 = filteredLon, lat2 = targetLat, lon2 = targetLon)
+    return distanceToOrigin < radius // 10 m radius
   }
 }
