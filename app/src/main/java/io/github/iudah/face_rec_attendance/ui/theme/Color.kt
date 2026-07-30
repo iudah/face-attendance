@@ -1,4 +1,5 @@
 package io.github.iudah.face_rec_attendance.ui.theme
+
 import androidx.compose.ui.graphics.Color
 
 val primaryLight = Color(0xFF3D6568)
@@ -216,10 +217,3 @@ val surfaceContainerLowDarkHighContrast = Color(0xFF1E2020)
 val surfaceContainerDarkHighContrast = Color(0xFF2F3131)
 val surfaceContainerHighDarkHighContrast = Color(0xFF3A3C3C)
 val surfaceContainerHighestDarkHighContrast = Color(0xFF454747)
-
-
-
-
-
-
-

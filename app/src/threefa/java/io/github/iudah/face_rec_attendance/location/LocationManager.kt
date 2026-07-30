@@ -1,11 +1,14 @@
 package io.github.iudah.face_rec_attendance.location
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -17,6 +20,7 @@ import com.google.android.gms.location.LocationSettingsStatusCodes
 import com.google.android.gms.location.Priority
 import io.github.iudah.face_rec_attendance.utils.haversineDistance
 import java.util.concurrent.Executors
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 object LocationManager {
 
@@ -42,16 +46,55 @@ object LocationManager {
   private var filteredLat = 0.0
   private var filteredLon = 0.0
   private var filterAlpha = 0.8
-  private var numDataPoints = 80
+  private var numDataPoints = 0
 
   private var initialized = false
   private val executor = Executors.newSingleThreadExecutor()
 
-  private lateinit var requestGPS: (PendingIntent) -> Boolean
+  private lateinit var requestGPS: (PendingIntent) -> Unit
 
   private fun setGPSReady(isReady: Boolean) {
     gpsReady = isReady
     statusMessage = if (isReady) GPS_DEVICE_ON else GPS_DEVICE_OFF
+  }
+
+  fun gpsDeviceOn(): Boolean = gpsReady == true
+
+  fun isMock(): Boolean? {
+    if (!hasFirstFix) return null
+    return isMockLocation
+  }
+
+  fun checkLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+      PackageManager.PERMISSION_GRANTED
+
+  fun getGPSResolutionIntentSender(): PendingIntent? = gpsResolutionSender
+
+  suspend fun checkLocationSettings(context: Context): Boolean {
+    val locationSettingsRequest =
+      LocationSettingsRequest.Builder().addLocationRequest(locationRequest).build()
+
+    return suspendCancellableCoroutine { continuation ->
+      LocationServices.getSettingsClient(context)
+        .checkLocationSettings(locationSettingsRequest)
+        .addOnSuccessListener {
+          setGPSReady(true)
+          continuation.resume(true) { false }
+          Log.d("LocationSettings", "Location settings is valid")
+        }
+        .addOnFailureListener { e ->
+          if (
+            e is ApiException && e.statusCode == LocationSettingsStatusCodes.RESOLUTION_REQUIRED
+          ) {
+            e.status?.resolution?.let { resolutionSender ->
+              gpsResolutionSender = resolutionSender
+              continuation.resume(false) { false }
+            }
+            Log.d("LocMgr", "Status exception: $e")
+          } else Log.d("LocationSettings", "Could not get location setting: $e")
+        }
+    }
   }
 
   fun onLocationUpdate(latitude: Double, longitude: Double) {
@@ -72,17 +115,15 @@ object LocationManager {
     }
   }
 
-  fun initialize(context: Context, onGPSRequired: (PendingIntent) -> Boolean): Boolean {
+  fun initialize(context: Context): Boolean {
     Log.d("LocMgr", "initing")
     if (initialized) return true
-
-    requestGPS = onGPSRequired
 
     fusedLocClient = LocationServices.getFusedLocationProviderClient(context)
 
     locationRequest =
-      LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10000L) // 10 sec
-        .setMinUpdateIntervalMillis(5000L) // 5 sec
+      LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000L) // 3 sec
+        .setMinUpdateIntervalMillis(3000L) // 1 sec
         .build()
 
     locationCallback =
@@ -98,27 +139,6 @@ object LocationManager {
         }
       }
 
-    val locationSettingsRequest =
-      LocationSettingsRequest.Builder().addLocationRequest(locationRequest).build()
-    val client = LocationServices.getSettingsClient(context)
-    client
-      .checkLocationSettings(locationSettingsRequest)
-      .addOnSuccessListener {
-        setGPSReady(true)
-        Log.d("LocationSettings", "Location settings is valid")
-      }
-      .addOnFailureListener { e ->
-        if (e is ApiException) {
-          if (e.statusCode == LocationSettingsStatusCodes.RESOLUTION_REQUIRED) {
-            e.status?.resolution?.let { resolutionSender ->
-              gpsResolutionSender = resolutionSender
-              setGPSReady(onGPSRequired(resolutionSender))
-            }
-          }
-          Log.d("LocMgr", "Status exception: $e")
-        } else Log.d("LocationSettings", "Could not get location setting: $e")
-      }
-
     initialized = true
     Log.d("LocMgr", "Initialized")
     return initialized
@@ -130,8 +150,9 @@ object LocationManager {
     require(initialized) { "LocationManager not initialized yet, call initialize() first." }
     if (isUpdating) return true
 
-    if (!gpsReady) gpsResolutionSender?.let { setGPSReady(requestGPS(it)) }
-    if (!gpsReady) return false
+    if (!gpsReady) {
+      return false
+    }
 
     fusedLocClient
       .requestLocationUpdates(locationRequest, executor, locationCallback)
@@ -159,15 +180,11 @@ object LocationManager {
   }
 
   fun locationReady(): Boolean {
-    if (!initialized) statusMessage = "GPS is uninitialized."
-    if (!gpsReady) statusMessage = GPS_DEVICE_OFF
-
-    return initialized && gpsReady && numDataPoints > 10 && !isMockLocation
+    return initialized && (gpsReady) && numDataPoints > 1
   }
 
   fun getFilteredLocation(): Pair<Double, Double>? {
-    if (initialized && gpsReady && numDataPoints > 10 && !isMockLocation)
-      return Pair(filteredLon, filteredLat)
+    if (locationReady()) return Pair(filteredLon, filteredLat)
     return null
   }
 
