@@ -24,10 +24,12 @@ android {
     debug {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
       buildConfigField("Boolean", "TEST_GPS_ORIGIN", "true")
+      buildConfigField("Boolean", "USE_FIREBASE_EMULATOR", "true")
     }
     release {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
       buildConfigField("Boolean", "TEST_GPS_ORIGIN", "false")
+      buildConfigField("Boolean", "USE_FIREBASE_EMULATOR", "false")
       isMinifyEnabled = true
     }
   }
@@ -83,6 +85,13 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
   implementation("androidx.core:core-ktx:1.12.0")
+
+  implementation("androidx.concurrent:concurrent-futures:1.1.0")
+  implementation("com.google.guava:guava:31.1-android")
+
+  implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
+  implementation("com.google.firebase:firebase-auth")
+  implementation("com.google.firebase:firebase-firestore")
 
   // 3FA
   add("threefaImplementation", "com.google.android.gms:play-services-location:21.3.0")

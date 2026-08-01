@@ -20,6 +20,8 @@ import com.google.android.gms.location.LocationSettingsStatusCodes
 import com.google.android.gms.location.Priority
 import io.github.iudah.face_rec_attendance.utils.haversineDistance
 import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 object LocationManager {
@@ -30,8 +32,6 @@ object LocationManager {
   private const val GPS_DEVICE_OFF = "GPS device is off."
   private const val GPS_DEVICE_ON = "GPS device is on."
   private const val GPS_UNKNOWN = "GPS status is unknown."
-
-  var statusMessage = GPS_UNKNOWN
 
   private lateinit var locationRequest: LocationRequest
   private lateinit var locationCallback: LocationCallback
@@ -53,9 +53,18 @@ object LocationManager {
 
   private lateinit var requestGPS: (PendingIntent) -> Unit
 
+  private val _locReadyState = MutableStateFlow(false)
+  val locReadyState: StateFlow<Boolean> = _locReadyState
+
+  private fun onLocStateChanged() {
+    val ready = locationReady()
+    if (_locReadyState.value == ready) return
+    _locReadyState.value = ready
+  }
+
   private fun setGPSReady(isReady: Boolean) {
     gpsReady = isReady
-    statusMessage = if (isReady) GPS_DEVICE_ON else GPS_DEVICE_OFF
+    onLocStateChanged()
   }
 
   fun gpsDeviceOn(): Boolean = gpsReady == true
@@ -107,6 +116,8 @@ object LocationManager {
       filteredLat = latitude
       filteredLon = longitude
 
+      onLocStateChanged()
+
       hasFirstFix = true
     }
 
@@ -132,12 +143,12 @@ object LocationManager {
           locResult.lastLocation?.let { loc ->
             isMockLocation = if (SDK_INT >= 31) loc.isMock() else loc.isFromMockProvider()
 
-            if (isMockLocation) statusMessage = GPS_MOCK_LOCATION
-
             onLocationUpdate(loc.latitude, loc.longitude)
           }
         }
       }
+
+    onLocStateChanged()
 
     initialized = true
     Log.d("LocMgr", "Initialized")
@@ -154,6 +165,8 @@ object LocationManager {
       return false
     }
 
+    onLocStateChanged()
+
     fusedLocClient
       .requestLocationUpdates(locationRequest, executor, locationCallback)
       .addOnSuccessListener {
@@ -167,8 +180,6 @@ object LocationManager {
   fun stopLiveLocation() {
     require(initialized) { "LocationManager not initialized yet." }
     if (!isUpdating) return
-
-    statusMessage = GPS_FINISHED
 
     fusedLocClient
       .removeLocationUpdates(locationCallback)

@@ -1,1 +1,92 @@
-build
+# ========================================
+# Android / Kotlin
+# ========================================
+*.apk
+*.ap_
+*.dex
+*.class
+*.log
+*.iml
+*.iws
+*.idea
+*.lock
+*.hprof
+*.jks
+*.keystore
+
+# Build outputs
+build/
+app/build/
+app/.cxx/
+.gradle/
+local.properties
+gradle.properties.local
+
+# Native / CMake
+*.so
+*.dylib
+*.dll
+*.o
+*.a
+*.out
+
+# ========================================
+# Firebase Emulator
+# ========================================
+.firebase/
+agent/
+firebase-debug.log
+firestore-debug.log
+firebase-debug.*
+
+# Firebase remote config (if using)
+firebase-remote-config.json
+
+# ========================================
+# IDE / Editor
+# ========================================
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+.ktlint/
+.agents/
+.claude/
+
+# ========================================
+# Code Style / Lint (track, but ignore local overrides)
+# ========================================
+.editorconfig.local
+.ktlint.yml.local
+
+# ========================================
+# Temporary / Scratch
+# ========================================
+COMMIT_MSG
+diff*
+*.diff
+*.patch
+*.tmp
+*.temp
+md.md
+sweater.md
+todo.md
+
+# ========================================
+# Version Control / Git
+# ========================================
+.git/
+.gitignore
+.gitattributes
+
+# ========================================
+# OS / Environment
+# ========================================
+*.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+kls_database.db

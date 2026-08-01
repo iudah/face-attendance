@@ -50,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import io.github.iudah.face_rec_attendance.ui.ActionCard
 import kotlinx.coroutines.flow.first
@@ -136,10 +135,10 @@ fun LocationCard(onLocationReady: (Boolean) -> Unit) {
 
     if (awaitingGpsFix) {
       status = "GPS acquiring signal."
-      val GPS_TIMEOUT = 15000L
+      val GPS_TIMEOUT = 30000L
       val ready: Boolean =
         withTimeoutOrNull(GPS_TIMEOUT) {
-          snapshotFlow { LocationManager.locationReady() }.first { it }
+          LocationManager.locReadyState.first { it }
           true
         } ?: false
 

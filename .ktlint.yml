@@ -1,0 +1,6 @@
+#indent:
+#  size: 2
+#  continuationIndentSize: 2
+# Disable all rules
+disabled_rules:
+  - all

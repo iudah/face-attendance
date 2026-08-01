@@ -32,9 +32,51 @@ object BleManager {
   var initialized = false
 
   private lateinit var bleManager: BluetoothManager
+  private lateinit var onError: () -> Unit
+  private lateinit var onSuccess: () -> Unit
+  private lateinit var advertiseCallback: AdvertiseCallback
+  private lateinit var scanCallback: ScanCallback
+  private var rssi = -100
+
+  fun getRssi(): Int = rssi
+
+  fun setCallback(errorCallback: () -> Unit, successCallback: () -> Unit) {
+    onError = errorCallback
+    onSuccess = successCallback
+    advertiseCallback =
+      object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+          onSuccess()
+          Log.d("BleMgr.bc", "RSSI Broadcasting started successfully.")
+        }
+
+        override fun onStartFailure(errorCode: Int) {
+          onError()
+          Log.e("BleMgr.bc", "Broadcasting failed with $errorCode")
+        }
+      }
+
+    scanCallback =
+      object : ScanCallback() {
+        override fun onScanResult(cbType: Int, result: ScanResult) {
+          val deviceAddress = result.device.address
+          rssi = result.rssi
+
+          onSuccess()
+          Log.d("BleMgr.scan", "Device address: $deviceAddress RSSI: $rssi dBm")
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+          onError()
+          Log.d("BleMgr.scan", "Scan failed with $errorCode")
+        }
+      }
+  }
 
   fun checkBleState(context: Context): Boolean? {
-    bleManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    if (!initialized)
+      bleManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    initialized = true
     val bleAdapter = bleManager.adapter
 
     if (bleAdapter == null) {
@@ -45,7 +87,6 @@ object BleManager {
   }
 
   fun bleDeviceOn(context: Context): Boolean {
-    val bleManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     val bleAdapter = bleManager.adapter
 
     if (bleAdapter == null) {
@@ -54,20 +95,6 @@ object BleManager {
 
     return bleAdapter.isEnabled
   }
-
-  val scanCallback =
-    object : ScanCallback() {
-      override fun onScanResult(cbType: Int, result: ScanResult) {
-        val deviceAddress = result.device.address
-        val rssi = result.rssi
-
-        Log.d("BleMgr.scan", "Device address: $deviceAddress RSSI: $rssi dBm")
-      }
-
-      override fun onScanFailed(errorCode: Int) {
-        Log.d("BleMgr.scan", "Scan failed with $errorCode")
-      }
-    }
 
   fun startScan() {
     // May fetch from Firebase
@@ -88,17 +115,6 @@ object BleManager {
   fun stopScan() {
     bleManager.adapter.bluetoothLeScanner.stopScan(scanCallback)
   }
-
-  val advertiseCallback =
-    object : AdvertiseCallback() {
-      override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
-        Log.d("BleMgr.bc", "RSSI Broadcasting started successfully.")
-      }
-
-      override fun onStartFailure(errorCode: Int) {
-        Log.e("BleMgr.bc", "Broadcasting failed with $errorCode")
-      }
-    }
 
   fun startBroadcasting() {
     // May fetch from Firebase
