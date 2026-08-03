@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "25150608985",
+    "project_id": "face-attendance-25-26-5020a",
+    "storage_bucket": "face-attendance-25-26-5020a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:25150608985:android:eaca0839df1ff39af70348",
+        "android_client_info": {
+          "package_name": "io.github.iudah.face_rec_attendance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwgIQ1dYnrOX7Vh-Myl24vdrGas95cgZk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:25150608985:android:c72b7520e8057e5ef70348",
+        "android_client_info": {
+          "package_name": "io.github.iudah.three_factor_attendance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwgIQ1dYnrOX7Vh-Myl24vdrGas95cgZk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -4,6 +4,7 @@ plugins {
   id("com.android.application")
   id("org.jetbrains.kotlin.android")
   id("org.jetbrains.kotlin.plugin.compose")
+  id("com.google.gms.google-services")
 }
 
 android {
@@ -24,7 +25,7 @@ android {
     debug {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
       buildConfigField("Boolean", "TEST_GPS_ORIGIN", "true")
-      buildConfigField("Boolean", "USE_FIREBASE_EMULATOR", "true")
+      buildConfigField("Boolean", "USE_FIREBASE_EMULATOR", "false")
     }
     release {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
