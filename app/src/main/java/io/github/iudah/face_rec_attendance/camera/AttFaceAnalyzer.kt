@@ -126,6 +126,10 @@ class AttFaceAnalyzer(
             val rightEyeOpenProb = face.getRightEyeOpenProbability() ?: 0f
             val trackingId: Int = face.trackingId ?: -1
 
+            val eulerX = face.getHeadEulerAngleX() ?: 0f
+            val eulerY = face.getHeadEulerAngleY() ?: 0f
+            val eulerZ = face.getHeadEulerAngleZ() ?: 0f
+
             coordTransform.mapRect(rect)
 
             val faceBmp =
@@ -154,6 +158,9 @@ class AttFaceAnalyzer(
               lastSeen = Instant.now(),
               face = faceBmp,
               embedding = faceEmbedding,
+              eulerX = eulerX,
+              eulerY = eulerY,
+              eulerZ = eulerZ,
             )
           }
         onFacesDetected(facesRects_)

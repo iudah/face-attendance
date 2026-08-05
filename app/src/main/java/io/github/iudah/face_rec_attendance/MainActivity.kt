@@ -19,6 +19,9 @@ import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 import io.github.iudah.face_rec_attendance.storedstate.AppPrefs
 import io.github.iudah.face_rec_attendance.ui.LoginOnboardingScreen
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
+import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
+import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData 
+import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,8 +35,10 @@ class MainActivity : ComponentActivity() {
           var onboarded by remember { mutableStateOf(AppPrefs.isOnboardingCompleted()) }
           var user by remember { mutableStateOf<FirebaseUser?>(null /*FirebaseConn.getUser()*/) }
           var newUser by remember { mutableStateOf(false) }
+          var matricNo by remember {mutableStateOf("")}
 
           val signInToFirebase: (matric: String, password: String) -> Unit = { matric, password ->
+          matricNo=matric
             // Sign in to Firestore
             FirebaseConn.signIn(
               matric,
@@ -64,6 +69,7 @@ class MainActivity : ComponentActivity() {
                   LoginOnboardingScreen(
                     isOnboarding = onboarded == false,
                     onAction = { matric, password ->
+                    matricNo=matric
                       // Sign up
                       if (!onboarded) {
                         FirebaseConn.signUp(
@@ -95,13 +101,19 @@ class MainActivity : ComponentActivity() {
 
                 user != null && newUser && !onboarded -> {
                   // Add face (new user)
-                  Text("Add Face Screen – Capture multiple poses")
-                  // You can navigate to OnboardingCameraScreen here
+                  OnboardingCameraScreen(studentId = matricNo, onAllPosesCaptured={
+                    faceEmbData->
+                    // Add to firestore
+                    // onboarded=true
+                    // AppPrefs.setOnboardingCompleted(true)
+                    // AppPrefs.setMatricNumber(matric)
+                  })
                 }
 
                 user != null && !newUser && !onboarded -> {
                   // Verify face (existing user who hasn't completed onboarding? Possibly re-enroll)
                   Text("Verify Face Screen")
+                  VerifyFaceScreen(storedEmbData=FirebaseConn.fetchFaceEmbeddings(matricNo),onFaceVerified={})
                 }
 
                 user != null && onboarded -> {

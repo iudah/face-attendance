@@ -141,4 +141,8 @@ object FirebaseConn {
       }
     }
   }
+
+  fun fetchFaceEmbeddings(studentId: String): FaceEmbeddingData{
+// return FaceEmbeddingData .fromMap()
+ return FaceEmbeddingData(studentId, null, null, null,   null, null,null) }
 }

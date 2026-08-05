@@ -24,6 +24,7 @@ import java.util.concurrent.Executors
 fun CameraPreviewView(
   lifecycleOwner: LifecycleOwner,
   extractor: FaceEmbeddingExtractor,
+  useBackCamera: Boolean = true,
   onFacesDetected: (List<TrackedFace>) -> Unit,
   onFacesCropped: (List<TrackedFace>) -> Unit,
   setEmbeddingEvictor: ((Int) -> Unit) -> Unit,
@@ -42,7 +43,9 @@ fun CameraPreviewView(
               Preview.Builder().setDefaultResolution(imageSize).build().also {
                 it.setSurfaceProvider(surfaceProvider)
               }
-            val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+            val cameraSelector =
+              if (useBackCamera) CameraSelector.DEFAULT_BACK_CAMERA
+              else CameraSelector.DEFAULT_FRONT_CAMERA
             val resolutionSelector =
               ResolutionSelector.Builder()
                 .setResolutionStrategy(
@@ -59,7 +62,7 @@ fun CameraPreviewView(
                 Log.d("AttFaceAnalyzer", "Layout changed")
                 getOutputTransform()?.let { transform ->
                   analyzer.updatePreviewTransform(transform)
-                  Log.d("AttFaceAnalyzer", "Layout uped")
+                  Log.d("AttFaceAnalyzer", "Layout updated")
                 }
               }
             }

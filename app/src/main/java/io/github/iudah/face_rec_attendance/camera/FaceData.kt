@@ -12,4 +12,7 @@ data class TrackedFace(
   var blinked: Boolean = false,
   var lastSeen: Instant,
   val embedding: FloatArray?,
+  val eulerX: Float,
+  val eulerY: Float,
+  val eulerZ: Float,
 )

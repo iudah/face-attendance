@@ -2,34 +2,34 @@ package io.github.iudah.face_rec_attendance.firebase
 
 data class FaceEmbeddingData(
   val studentId: String,
-  val emb_0: List<Float>?,
-  val emb_1: List<Float>?,
-  val emb_2: List<Float>?,
-  val emb_3: List<Float>?,
-  val emb_4: List<Float>?,
-  val emb_5: List<Float>?,
+  val emb_neutral: FloatArray?,
+  val emb_left: FloatArray?,
+  val emb_right: FloatArray?,
+  val emb_up: FloatArray?,
+  val emb_down: FloatArray?,
+  val emb_tilted: FloatArray?,
 ) {
   fun toMap(): Map<String, Any?> =
     mapOf(
       "studentId" to studentId,
-      "emb_0" to emb_0,
-      "emb_1" to emb_1,
-      "emb_2" to emb_2,
-      "emb_3" to emb_3,
-      "emb_4" to emb_4,
-      "emb_5" to emb_5,
+      "emb_neutral" to emb_neutral?.toList(),
+      "emb_left" to emb_left?.toList(),
+      "emb_right" to emb_right?.toList(),
+      "emb_up" to emb_up?.toList(),
+      "emb_down" to emb_down?.toList(),
+      "emb_tilted" to emb_tilted?.toList(),
     )
 
   companion object {
     fun fromMap(map: Map<String, Any?>): FaceEmbeddingData =
       FaceEmbeddingData(
         studentId = map["studentId"] as? String ?: "",
-        emb_0 = map["emb_0"] as? List<Float>?,
-        emb_1 = map["emb_1"] as? List<Float>?,
-        emb_2 = map["emb_2"] as? List<Float>?,
-        emb_3 = map["emb_3"] as? List<Float>?,
-        emb_4 = map["emb_4"] as? List<Float>?,
-        emb_5 = map["emb_5"] as? List<Float>?,
+        emb_neutral = (map["emb_neutral"] as? List<Float>)?.toFloatArray()?:null,
+        emb_left = (map["emb_left"] as? List<Float>)?.toFloatArray()?:null,
+        emb_right = (map["emb_right"] as? List<Float>)?.toFloatArray()?:null,
+        emb_up = (map["emb_up"] as? List<Float>)?.toFloatArray()?:null,
+        emb_down = (map["emb_down"] as? List<Float>)?.toFloatArray()?:null,
+        emb_tilted = (map["emb_tilted"] as? List<Float>)?.toFloatArray()?:null,
       )
   }
 }

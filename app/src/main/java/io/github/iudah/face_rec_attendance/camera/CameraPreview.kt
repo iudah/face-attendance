@@ -40,7 +40,11 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 
 @Composable
-fun CameraPreview() {
+fun CameraPreview(
+  isActiveCamera: Boolean = true,
+  onFacesDetected: ((List<TrackedFace>) -> Unit)?,
+  onFacesCropped: ((List<TrackedFace>) -> Unit)?,
+) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   var hasPermission by remember {
@@ -74,93 +78,104 @@ fun CameraPreview() {
     }
   }
 
-  Box(modifier = Modifier.fillMaxSize()) {
-    if (hasPermission) {
-      CameraPreviewView(
-        lifecycleOwner = lifecycleOwner,
-        extractor = extractor,
-        setEmbeddingEvictor = { callback -> if (evictEmbedding == null) evictEmbedding = callback },
-        onFacesDetected = { faces ->
-          ContextCompat.getMainExecutor(context).execute { detectedFacesRects = faces }
-        },
-        onFacesCropped = { crops ->
-          if (BuildConfig.DEBUG) {
-            ContextCompat.getMainExecutor(context).execute {
-              val now = Instant.now()
+  val facesDetectedCallback =
+    onFacesDetected
+      ?: { faces ->
+        ContextCompat.getMainExecutor(context).execute { detectedFacesRects = faces }
+      }
+  val facesCroppedCallback =
+    onFacesCropped
+      ?: { crops ->
+        if (BuildConfig.DEBUG) {
+          ContextCompat.getMainExecutor(context).execute {
+            val now = Instant.now()
 
-              crops.forEach { crop ->
-                val oldface = faceCropsData[crop.trackingId]
-                if (oldface != null) {
-                  faceCropsData.remove(crop.trackingId)
-                  oldface.face?.let {
-                    if (!it.isRecycled && crop.face != it) {
-                      it.recycle()
-                    }
+            crops.forEach { crop ->
+              val oldface = faceCropsData[crop.trackingId]
+              if (oldface != null) {
+                faceCropsData.remove(crop.trackingId)
+                oldface.face?.let {
+                  if (!it.isRecycled && crop.face != it) {
+                    it.recycle()
                   }
-                  crop.blinked =
-                    if (oldface.blinked) {
-                      oldface.blinked
-                    } else {
-                      oldface.eyesOpen != crop.eyesOpen
-                    }
                 }
-
-                faceCropsData[crop.trackingId] = crop
-
-                if (BuildConfig.TEST_ONE_FACE) {
-                  if (!dummyFaceSet) {
-                    crop.embedding?.copyInto(dummyFaceEmb)
-                    dummyFaceSet = true
+                crop.blinked =
+                  if (oldface.blinked) {
+                    oldface.blinked
                   } else {
-                    if (crop.embedding != null) {
-                      val newEmb = crop.embedding
-                      dummyFaceMatched = embeddingCosineSimilarity(dummyFaceEmb, newEmb) > 0.6f
-                      Log.d("MatchEmbedding", "Embedding matched: $dummyFaceMatched")
-                    }
+                    oldface.eyesOpen != crop.eyesOpen
+                  }
+              }
+
+              faceCropsData[crop.trackingId] = crop
+
+              if (BuildConfig.TEST_ONE_FACE) {
+                if (!dummyFaceSet) {
+                  crop.embedding?.copyInto(dummyFaceEmb)
+                  dummyFaceSet = true
+                } else {
+                  if (crop.embedding != null) {
+                    val newEmb = crop.embedding
+                    dummyFaceMatched = embeddingCosineSimilarity(dummyFaceEmb, newEmb) > 0.6f
+                    Log.d("MatchEmbedding", "Embedding matched: $dummyFaceMatched")
                   }
                 }
+              }
 
-                faceCropsData.entries.removeAll { entry ->
-                  if (Duration.between(entry.value.lastSeen, now).seconds > 2) {
-                    evictEmbedding?.invoke(entry.value.trackingId)
-                    true
-                  } else false
-                }
+              faceCropsData.entries.removeAll { entry ->
+                if (Duration.between(entry.value.lastSeen, now).seconds > 2) {
+                  evictEmbedding?.invoke(entry.value.trackingId)
+                  true
+                } else false
               }
             }
           }
-        },
-      )
-      FaceOverlay(detectedFacesRects)
-
-      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Surface { Text("Faces Detected: ${detectedFacesRects.size}") }
+        }
       }
 
-      Column(
-        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        if (BuildConfig.TEST_ONE_FACE) {
-          Box(
-            modifier =
-              Modifier.clip(RoundedCornerShape(4.dp))
-                .size(16.dp)
-                .background(if (dummyFaceMatched) Color.Green else Color.Red)
-          )
+  if (isActiveCamera) {
+    Box(modifier = Modifier.fillMaxSize()) {
+      if (hasPermission) {
+        CameraPreviewView(
+          lifecycleOwner = lifecycleOwner,
+          extractor = extractor,
+          setEmbeddingEvictor = { callback ->
+            if (evictEmbedding == null) evictEmbedding = callback
+          },
+          onFacesDetected = facesDetectedCallback,
+          onFacesCropped = facesCroppedCallback,
+        )
+        FaceOverlay(detectedFacesRects)
+
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+          Surface { Text("Faces Detected: ${detectedFacesRects.size}") }
         }
 
-        CroppedFaceCarousel(faceCropsData.entries.map { it.value }.toSet())
-      }
-    } else {
-      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
-          modifier = Modifier.padding(bottom = 32.dp),
+          modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Text("Camera permission required.", modifier = Modifier.padding(bottom = 16.dp))
-          Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-            Text("Tap to retry")
+          if (BuildConfig.TEST_ONE_FACE) {
+            Box(
+              modifier =
+                Modifier.clip(RoundedCornerShape(4.dp))
+                  .size(16.dp)
+                  .background(if (dummyFaceMatched) Color.Green else Color.Red)
+            )
+          }
+
+          CroppedFaceCarousel(faceCropsData.entries.map { it.value }.toSet())
+        }
+      } else {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+          Column(
+            modifier = Modifier.padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Text("Camera permission required.", modifier = Modifier.padding(bottom = 16.dp))
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+              Text("Tap to retry")
+            }
           }
         }
       }
