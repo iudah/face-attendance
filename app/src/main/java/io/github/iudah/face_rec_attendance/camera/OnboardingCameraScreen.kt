@@ -16,13 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData 
-import androidx.compose.ui.platform.LocalContext
+import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 
 @Composable
-fun OnboardingCameraScreen(studentId: String, onAllPosesCaptured: (FaceEmbeddingData ) -> Unit) {
+fun OnboardingCameraScreen(studentId: String, onAllPosesCaptured: (FaceEmbeddingData) -> Unit) {
 
   val context = LocalContext.current
 
@@ -42,18 +42,6 @@ fun OnboardingCameraScreen(studentId: String, onAllPosesCaptured: (FaceEmbedding
           faceCount = capturedPoses.size
           if (capturedPoses.size >= 6) {
             allPosesCaptured = true
-            // Map poses to fields
-            onAllPosesCaptured(
-              FaceEmbeddingData (
-                studentId = studentId,
-                emb_neutral = capturedPoses[Pose.Neutral],
-                emb_left = capturedPoses[Pose.LookingLeft],
-                emb_right = capturedPoses[Pose.LookingRight],
-                emb_up = capturedPoses[Pose.LookingUp],
-                emb_down = capturedPoses[Pose.LookingDown],
-                emb_tilted = capturedPoses[Pose.Tilted],
-              )
-            )
           }
         }
       }
@@ -72,7 +60,24 @@ fun OnboardingCameraScreen(studentId: String, onAllPosesCaptured: (FaceEmbedding
 
   if (allPosesCaptured) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-      Button(onClick = {}, modifier = Modifier.padding(16.dp)) { Text("Continue") }
+      Button(
+        onClick = {
+          onAllPosesCaptured(
+            FaceEmbeddingData(
+              studentId = studentId,
+              emb_neutral = capturedPoses[Pose.Neutral],
+              emb_left = capturedPoses[Pose.LookingLeft],
+              emb_right = capturedPoses[Pose.LookingRight],
+              emb_up = capturedPoses[Pose.LookingUp],
+              emb_down = capturedPoses[Pose.LookingDown],
+              emb_tilted = capturedPoses[Pose.Tilted],
+            )
+          )
+        },
+        modifier = Modifier.padding(16.dp),
+      ) {
+        Text("Continue")
+      }
     }
   }
 }

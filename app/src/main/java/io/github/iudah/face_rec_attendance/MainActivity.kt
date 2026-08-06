@@ -15,13 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.google.firebase.auth.FirebaseUser
+import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
+import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
 import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
+import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 import io.github.iudah.face_rec_attendance.storedstate.AppPrefs
 import io.github.iudah.face_rec_attendance.ui.LoginOnboardingScreen
+import androidx.compose.runtime.LaunchedEffect
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
-import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
-import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData 
-import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
+import com.google.android.material.progressindicator.CircularProgressIndicator
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,10 +37,12 @@ class MainActivity : ComponentActivity() {
           var onboarded by remember { mutableStateOf(AppPrefs.isOnboardingCompleted()) }
           var user by remember { mutableStateOf<FirebaseUser?>(null /*FirebaseConn.getUser()*/) }
           var newUser by remember { mutableStateOf(false) }
-          var matricNo by remember {mutableStateOf("")}
+          var matricNo by remember { mutableStateOf("") }
+          var showVerifyFace by remember { mutableStateOf(false) }
+          var fetchedEmbData by remember { mutableStateOf<FaceEmbeddingData?>(null) }
 
           val signInToFirebase: (matric: String, password: String) -> Unit = { matric, password ->
-          matricNo=matric
+            matricNo = matric
             // Sign in to Firestore
             FirebaseConn.signIn(
               matric,
@@ -69,7 +73,7 @@ class MainActivity : ComponentActivity() {
                   LoginOnboardingScreen(
                     isOnboarding = onboarded == false,
                     onAction = { matric, password ->
-                    matricNo=matric
+                      matricNo = matric
                       // Sign up
                       if (!onboarded) {
                         FirebaseConn.signUp(
@@ -101,19 +105,47 @@ class MainActivity : ComponentActivity() {
 
                 user != null && newUser && !onboarded -> {
                   // Add face (new user)
-                  OnboardingCameraScreen(studentId = matricNo, onAllPosesCaptured={
-                    faceEmbData->
-                    // Add to firestore
-                    // onboarded=true
-                    // AppPrefs.setOnboardingCompleted(true)
-                    // AppPrefs.setMatricNumber(matric)
-                  })
+                  OnboardingCameraScreen(
+                    studentId = matricNo,
+                    onAllPosesCaptured = { faceEmbData ->
+                      // Add to firestore
+                      FirebaseConn.saveFaceEmbeddings(
+                        faceEmbData,
+                        onSuccess = {
+                          onboarded = true
+                          AppPrefs.setOnboardingCompleted(true)
+                          AppPrefs.setMatricNumber(matricNo)
+                        },
+                        onFailure = { e ->
+                          Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
+                        },
+                      )
+                    },
+                  )
                 }
 
                 user != null && !newUser && !onboarded -> {
-                  // Verify face (existing user who hasn't completed onboarding? Possibly re-enroll)
                   Text("Verify Face Screen")
-                  VerifyFaceScreen(storedEmbData=FirebaseConn.fetchFaceEmbeddings(matricNo),onFaceVerified={})
+                  if (showVerifyFace && fetchedEmbData != null) {
+                    VerifyFaceScreen(
+                      storedEmbData = fetchedEmbData!!,
+                      onFaceVerified = { onboarded = true },
+                    )
+                  } else {
+                    LaunchedEffect(Unit) {
+                      FirebaseConn.fetchFaceEmbeddings(
+                        matricNo,
+                        onSuccess = { data ->
+                          fetchedEmbData = data
+                          showVerifyFace = true
+                        },
+                        onFailure = { e ->
+                          Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
+                        },
+                      )
+                    }
+                    CircularProgressIndicator(ctx)
+                  }
                 }
 
                 user != null && onboarded -> {

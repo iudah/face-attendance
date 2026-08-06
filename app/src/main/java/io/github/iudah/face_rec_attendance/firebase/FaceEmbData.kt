@@ -24,12 +24,12 @@ data class FaceEmbeddingData(
     fun fromMap(map: Map<String, Any?>): FaceEmbeddingData =
       FaceEmbeddingData(
         studentId = map["studentId"] as? String ?: "",
-        emb_neutral = (map["emb_neutral"] as? List<Float>)?.toFloatArray()?:null,
-        emb_left = (map["emb_left"] as? List<Float>)?.toFloatArray()?:null,
-        emb_right = (map["emb_right"] as? List<Float>)?.toFloatArray()?:null,
-        emb_up = (map["emb_up"] as? List<Float>)?.toFloatArray()?:null,
-        emb_down = (map["emb_down"] as? List<Float>)?.toFloatArray()?:null,
-        emb_tilted = (map["emb_tilted"] as? List<Float>)?.toFloatArray()?:null,
+        emb_neutral = (map["emb_neutral"] as? List<Float>)?.toFloatArray() ?: null,
+        emb_left = (map["emb_left"] as? List<Float>)?.toFloatArray() ?: null,
+        emb_right = (map["emb_right"] as? List<Float>)?.toFloatArray() ?: null,
+        emb_up = (map["emb_up"] as? List<Float>)?.toFloatArray() ?: null,
+        emb_down = (map["emb_down"] as? List<Float>)?.toFloatArray() ?: null,
+        emb_tilted = (map["emb_tilted"] as? List<Float>)?.toFloatArray() ?: null,
       )
   }
 }

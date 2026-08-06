@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,13 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 import io.github.iudah.face_rec_attendance.utils.embeddingCosineSimilarity
 import kotlinx.coroutines.delay
-import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
-import androidx.compose.material3.MaterialTheme
 
 @Composable
-fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData , onFaceVerified: () -> Unit) {
+fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData, onFaceVerified: () -> Unit) {
 
   val context = LocalContext.current
 
@@ -42,7 +42,7 @@ fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData , onFaceVerified: () -> Un
   }
 
   CameraPreview(
-    isActiveCamera =  isVerifying && !isMatched,
+    isActiveCamera = isVerifying && !isMatched,
     onFacesDetected = { faces -> },
     onFacesCropped = { crops ->
       ContextCompat.getMainExecutor(context).execute {

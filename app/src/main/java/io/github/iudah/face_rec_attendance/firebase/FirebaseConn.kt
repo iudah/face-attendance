@@ -142,7 +142,35 @@ object FirebaseConn {
     }
   }
 
-  fun fetchFaceEmbeddings(studentId: String): FaceEmbeddingData{
-// return FaceEmbeddingData .fromMap()
- return FaceEmbeddingData(studentId, null, null, null,   null, null,null) }
+  fun fetchFaceEmbeddings(
+    studentId: String,
+    onSuccess: (FaceEmbeddingData?) -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("face_embeddings")
+      .document(studentId)
+      .get()
+      .addOnSuccessListener { doc ->
+        if (doc.exists()) {
+          onSuccess(FaceEmbeddingData.fromMap(doc.data ?: emptyMap()))
+        } else {
+          onSuccess(null)
+        }
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun saveFaceEmbeddings(
+    data: FaceEmbeddingData,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("face_embeddings")
+      .document(data.studentId)
+      .set(data.toMap())
+      .addOnSuccessListener { onSuccess() }
+      .addOnFailureListener(onFailure)
+  }
 }
