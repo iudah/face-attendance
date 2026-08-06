@@ -23,10 +23,11 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LoginOnboardingScreen(
-  onAction: (matric: String, password: String) -> Unit,
+  onAction: (user: String, password: String) -> Unit,
   isOnboarding: Boolean = false,
+  labelText: String = "Matric Number",
 ) {
-  var matric by remember { mutableStateOf("") }
+  var user by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
 
   Column(modifier = Modifier.fillMaxSize()) {
@@ -40,9 +41,9 @@ fun LoginOnboardingScreen(
       verticalArrangement = Arrangement.spacedBy(0.dp), // no spacing between inputs
     ) {
       OutlinedTextField(
-        value = matric,
-        onValueChange = { matric = it },
-        label = { Text("Matric Number") },
+        value = user,
+        onValueChange = { user = it },
+        label = { Text(labelText) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
       )
@@ -59,7 +60,7 @@ fun LoginOnboardingScreen(
       // Small space before button
       Spacer(modifier = Modifier.height(12.dp))
 
-      Button(onClick = { onAction(matric, password) }, modifier = Modifier.fillMaxWidth(0.6f)) {
+      Button(onClick = { onAction(user, password) }, modifier = Modifier.fillMaxWidth(0.6f)) {
         Text("Auth")
       }
     }

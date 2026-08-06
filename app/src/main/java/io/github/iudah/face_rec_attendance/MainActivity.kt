@@ -6,31 +6,40 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.firebase.auth.FirebaseUser
 import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
 import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
-import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
+import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 import io.github.iudah.face_rec_attendance.storedstate.AppPrefs
+import io.github.iudah.face_rec_attendance.ui.LecturerScreen
 import io.github.iudah.face_rec_attendance.ui.LoginOnboardingScreen
-import androidx.compose.runtime.LaunchedEffect
+import io.github.iudah.face_rec_attendance.ui.RoleSelectionScreen
 import io.github.iudah.face_rec_attendance.ui.theme.AppTheme
-import com.google.android.material.progressindicator.CircularProgressIndicator
+import io.github.iudah.face_rec_attendance.utils.UserRole
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    installSplashScreen()
+
     AppPrefs.init(this)
+    val role = AppPrefs.getUserRole()
+
     val firebaseInitd = FirebaseConn.initialize(this)
     val ctx = this
+
     setContent {
       AppTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -40,6 +49,16 @@ class MainActivity : ComponentActivity() {
           var matricNo by remember { mutableStateOf("") }
           var showVerifyFace by remember { mutableStateOf(false) }
           var fetchedEmbData by remember { mutableStateOf<FaceEmbeddingData?>(null) }
+          var userRole by remember { mutableStateOf(role) }
+
+          if (userRole == null) {
+            // Show role selection
+            RoleSelectionScreen { selectedRole ->
+              AppPrefs.setUserRole(selectedRole)
+              userRole = selectedRole
+            }
+            return@Surface
+          }
 
           val signInToFirebase: (matric: String, password: String) -> Unit = { matric, password ->
             matricNo = matric
@@ -72,6 +91,10 @@ class MainActivity : ComponentActivity() {
                 user == null ->
                   LoginOnboardingScreen(
                     isOnboarding = onboarded == false,
+                    labelText =
+                      userRole?.let { role ->
+                        if (role == UserRole.STUDENT) "Matric Number" else "Lecturer Id"
+                      } ?: "",
                     onAction = { matric, password ->
                       matricNo = matric
                       // Sign up
@@ -104,54 +127,70 @@ class MainActivity : ComponentActivity() {
                   )
 
                 user != null && newUser && !onboarded -> {
-                  // Add face (new user)
-                  OnboardingCameraScreen(
-                    studentId = matricNo,
-                    onAllPosesCaptured = { faceEmbData ->
-                      // Add to firestore
-                      FirebaseConn.saveFaceEmbeddings(
-                        faceEmbData,
-                        onSuccess = {
-                          onboarded = true
-                          AppPrefs.setOnboardingCompleted(true)
-                          AppPrefs.setMatricNumber(matricNo)
-                        },
-                        onFailure = { e ->
-                          Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
+                  when (userRole) {
+                    UserRole.STUDENT ->
+                      // Add face (new user)
+                      OnboardingCameraScreen(
+                        studentId = matricNo,
+                        onAllPosesCaptured = { faceEmbData ->
+                          // Add to firestore
+                          FirebaseConn.saveFaceEmbeddings(
+                            faceEmbData,
+                            onSuccess = {
+                              onboarded = true
+                              AppPrefs.setOnboardingCompleted(true)
+                              AppPrefs.setMatricNumber(matricNo)
+                            },
+                            onFailure = { e ->
+                              Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
+                            },
+                          )
                         },
                       )
-                    },
-                  )
+                    UserRole.LECTURER ->
+                      // Lecturer screen
+                      LecturerScreen()
+                    else -> Text("Unknown State")
+                  }
                 }
 
                 user != null && !newUser && !onboarded -> {
-                  Text("Verify Face Screen")
-                  if (showVerifyFace && fetchedEmbData != null) {
-                    VerifyFaceScreen(
-                      storedEmbData = fetchedEmbData!!,
-                      onFaceVerified = { onboarded = true },
-                    )
-                  } else {
-                    LaunchedEffect(Unit) {
-                      FirebaseConn.fetchFaceEmbeddings(
-                        matricNo,
-                        onSuccess = { data ->
-                          fetchedEmbData = data
-                          showVerifyFace = true
-                        },
-                        onFailure = { e ->
-                          Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
-                        },
-                      )
-                    }
-                    CircularProgressIndicator(ctx)
+                  when (userRole) {
+                    UserRole.STUDENT ->
+                      // Student
+                      if (showVerifyFace && fetchedEmbData != null) {
+                        VerifyFaceScreen(
+                          storedEmbData = fetchedEmbData!!,
+                          onFaceVerified = { onboarded = true },
+                        )
+                      } else {
+                        LaunchedEffect(Unit) {
+                          if (userRole == UserRole.STUDENT)
+                            FirebaseConn.fetchFaceEmbeddings(
+                              matricNo,
+                              onSuccess = { data ->
+                                fetchedEmbData = data
+                                showVerifyFace = true
+                              },
+                              onFailure = { e ->
+                                Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
+                              },
+                            )
+                        }
+                        CircularProgressIndicator()
+                      }
+                    UserRole.LECTURER ->
+                      // Lecturer
+                      LecturerScreen()
+                    else -> Text("Unknown State")
                   }
                 }
 
                 user != null && onboarded -> {
                   // Main app screen
-                  Text("Main Screen – Attendance")
-                  // Replace with your main UI
+                  // Connect FRA
+                  // or
+                  // Connect 3FA screen
                 }
 
                 else -> {

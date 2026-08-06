@@ -80,6 +80,8 @@ dependencies {
   implementation("androidx.camera:camera-lifecycle:1.4.0")
   implementation("androidx.camera:camera-view:1.4.0")
 
+  implementation("androidx.core:core-splashscreen:1.0.1")
+
   implementation("com.google.mlkit:face-detection:16.1.6")
   implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
