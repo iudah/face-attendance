@@ -173,4 +173,16 @@ object FirebaseConn {
       .addOnSuccessListener { onSuccess() }
       .addOnFailureListener(onFailure)
   }
+
+  fun saveAttendanceSession(
+    session: AttendanceSession,
+    onSuccess: (sessionId: String) -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("sessions")
+      .add(session.toMap())
+      .addOnSuccessListener { doc -> onSuccess(doc.id) }
+      .addOnFailureListener(onFailure)
+  }
 }

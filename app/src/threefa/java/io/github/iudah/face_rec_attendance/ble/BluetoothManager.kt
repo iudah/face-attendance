@@ -37,6 +37,7 @@ object BleManager {
   private lateinit var advertiseCallback: AdvertiseCallback
   private lateinit var scanCallback: ScanCallback
   private var rssi = -100
+  var uuidStr = "417ea71f-1eee-4984-88e8-94949b7af919"
 
   fun getRssi(): Int = rssi
 
@@ -74,8 +75,12 @@ object BleManager {
   }
 
   fun checkBleState(context: Context): Boolean? {
-    if (!initialized)
+    if (!initialized) {
       bleManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+
+      val uuid = UUID.randomUUID()
+      uuidStr = uuid.toString()
+    }
     initialized = true
     val bleAdapter = bleManager.adapter
 
@@ -96,9 +101,10 @@ object BleManager {
     return bleAdapter.isEnabled
   }
 
+  fun getUuid(): String = uuidStr
+
   fun startScan() {
     // May fetch from Firebase
-    val uuidStr = "417ea71f-1eee-4984-88e8-94949b7af919"
     val targetUuid = ParcelUuid(UUID.fromString(uuidStr))
 
     val filter = ScanFilter.Builder().setServiceUuid(targetUuid).build()
@@ -118,7 +124,6 @@ object BleManager {
 
   fun startBroadcasting() {
     // May fetch from Firebase
-    val uuidStr = "417ea71f-1eee-4984-88e8-94949b7af919"
     val serviceUuid = ParcelUuid(UUID.fromString(uuidStr))
 
     val settings =

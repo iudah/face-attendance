@@ -22,6 +22,7 @@ import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
 import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
 import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
+import io.github.iudah.face_rec_attendance.session.SessionManagerFactory
 import io.github.iudah.face_rec_attendance.storedstate.AppPrefs
 import io.github.iudah.face_rec_attendance.ui.LecturerScreen
 import io.github.iudah.face_rec_attendance.ui.LoginOnboardingScreen
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
     val firebaseInitd = FirebaseConn.initialize(this)
     val ctx = this
+    val sessionManager = SessionManagerFactory.create(ctx)
 
     setContent {
       AppTheme {
@@ -46,10 +48,12 @@ class MainActivity : ComponentActivity() {
           var onboarded by remember { mutableStateOf(AppPrefs.isOnboardingCompleted()) }
           var user by remember { mutableStateOf<FirebaseUser?>(null /*FirebaseConn.getUser()*/) }
           var newUser by remember { mutableStateOf(false) }
-          var matricNo by remember { mutableStateOf("") }
+          var userId by remember { mutableStateOf("") }
           var showVerifyFace by remember { mutableStateOf(false) }
           var fetchedEmbData by remember { mutableStateOf<FaceEmbeddingData?>(null) }
           var userRole by remember { mutableStateOf(role) }
+
+          val sessionManager = SessionManagerFactory.create(ctx)
 
           if (userRole == null) {
             // Show role selection
@@ -61,7 +65,7 @@ class MainActivity : ComponentActivity() {
           }
 
           val signInToFirebase: (matric: String, password: String) -> Unit = { matric, password ->
-            matricNo = matric
+            userId = matric
             // Sign in to Firestore
             FirebaseConn.signIn(
               matric,
@@ -96,7 +100,7 @@ class MainActivity : ComponentActivity() {
                         if (role == UserRole.STUDENT) "Matric Number" else "Lecturer Id"
                       } ?: "",
                     onAction = { matric, password ->
-                      matricNo = matric
+                      userId = matric
                       // Sign up
                       if (!onboarded) {
                         FirebaseConn.signUp(
@@ -131,7 +135,7 @@ class MainActivity : ComponentActivity() {
                     UserRole.STUDENT ->
                       // Add face (new user)
                       OnboardingCameraScreen(
-                        studentId = matricNo,
+                        studentId = userId,
                         onAllPosesCaptured = { faceEmbData ->
                           // Add to firestore
                           FirebaseConn.saveFaceEmbeddings(
@@ -139,7 +143,7 @@ class MainActivity : ComponentActivity() {
                             onSuccess = {
                               onboarded = true
                               AppPrefs.setOnboardingCompleted(true)
-                              AppPrefs.setMatricNumber(matricNo)
+                              AppPrefs.setMatricNumber(userId)
                             },
                             onFailure = { e ->
                               Toast.makeText(ctx, "${e.message}", Toast.LENGTH_SHORT).show()
@@ -147,9 +151,11 @@ class MainActivity : ComponentActivity() {
                           )
                         },
                       )
+
                     UserRole.LECTURER ->
                       // Lecturer screen
-                      LecturerScreen()
+                      LecturerScreen(lecturerId = userId, sessionManager = sessionManager)
+
                     else -> Text("Unknown State")
                   }
                 }
@@ -167,7 +173,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                           if (userRole == UserRole.STUDENT)
                             FirebaseConn.fetchFaceEmbeddings(
-                              matricNo,
+                              userId,
                               onSuccess = { data ->
                                 fetchedEmbData = data
                                 showVerifyFace = true
@@ -181,7 +187,7 @@ class MainActivity : ComponentActivity() {
                       }
                     UserRole.LECTURER ->
                       // Lecturer
-                      LecturerScreen()
+                      LecturerScreen(lecturerId = userId, sessionManager = sessionManager)
                     else -> Text("Unknown State")
                   }
                 }

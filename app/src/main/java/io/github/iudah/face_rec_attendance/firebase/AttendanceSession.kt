@@ -1,21 +1,25 @@
 package io.github.iudah.face_rec_attendance.firebase
 
-import java.util.Date
+import com.google.firebase.Timestamp
 
 data class AttendanceSession(
   val lecturerId: String,
   val sessionUuid: String,
   val courseCode: String,
-  val timestamp: Date = Date(),
   val sessionId: Int,
+  val createdAt: Timestamp = Timestamp.now(),
+  val isActive: Boolean,
+  val location: LocPoint? = null,
 ) {
   fun toMap(): Map<String, Any?> =
     mapOf(
       "lecturerId" to lecturerId,
       "sessionUuid" to sessionUuid,
       "courseCode" to courseCode,
-      "timestamp" to timestamp,
       "sessionId" to sessionId,
+      "createdAt" to createdAt,
+      "isActive" to isActive,
+      "location" to location?.toMap(),
     )
 
   companion object {
@@ -24,8 +28,14 @@ data class AttendanceSession(
         lecturerId = map["lecturerId"] as? String ?: "",
         sessionUuid = map["sessionUuid"] as? String ?: "",
         courseCode = map["courseCode"] as? String ?: "",
-        timestamp = map["timestamp"] as? Date ?: Date(),
+        createdAt = map["createdAt"] as? Timestamp ?: Timestamp.now(),
         sessionId = (map["sessionId"] as? Number)?.toInt() ?: 0,
+        isActive = map["isActive"] as? Boolean ?: false,
+        location =
+          LocPoint.fromMap(
+            map["location"] as? Map<String, Any?>
+              ?: mapOf<String, Any?>("longitude" to 0.0, "latitude" to 0.0)
+          ),
       )
   }
 }

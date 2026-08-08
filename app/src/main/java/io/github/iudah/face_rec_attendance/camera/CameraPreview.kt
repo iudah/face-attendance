@@ -42,8 +42,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun CameraPreview(
   isActiveCamera: Boolean = true,
-  onFacesDetected: ((List<TrackedFace>) -> Unit)?,
-  onFacesCropped: ((List<TrackedFace>) -> Unit)?,
+  onFacesDetected: ((List<TrackedFace>) -> Unit)? = null,
+  onFacesCropped: ((List<TrackedFace>) -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
