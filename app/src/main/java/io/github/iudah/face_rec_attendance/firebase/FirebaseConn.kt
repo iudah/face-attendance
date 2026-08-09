@@ -13,6 +13,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import io.github.iudah.face_rec_attendance.BuildConfig
 
 object FirebaseConn {
@@ -119,6 +120,7 @@ object FirebaseConn {
         user = auth.currentUser
         onResult(true)
       } else {
+        onResult(null)
         val exception = authResult.exception
         when (exception) {
           is FirebaseAuthWeakPasswordException -> {
@@ -222,6 +224,25 @@ object FirebaseConn {
       .addOnFailureListener(onFailure)
   }
 
+  fun listenToSessions(
+    onUpdate: (List<AttendanceSession>) -> Unit,
+    onError: (Exception) -> Unit,
+  ): ListenerRegistration {
+    return firestore.collection("sessions").whereEqualTo("isActive", true).addSnapshotListener {
+      snapshot,
+      error ->
+      if (error != null) {
+        onError(error)
+        return@addSnapshotListener
+      }
+
+      val sessions =
+        snapshot?.documents?.mapNotNull { AttendanceSession.fromMap(it.data ?: emptyMap()) }
+          ?: emptyList()
+      onUpdate(sessions)
+    }
+  }
+
   fun addToTempAttendance(
     studentId: String,
     sessionUuid: String,
@@ -269,6 +290,26 @@ object FirebaseConn {
         onSuccess(students)
       }
       .addOnFailureListener(onFailure)
+  }
+
+  fun listenToTempAttendance(
+    sessionUuid: String,
+    onUpdate: (List<TempAttendance>) -> Unit,
+    onError: (Exception) -> Unit,
+  ): ListenerRegistration {
+    return firestore
+      .collection("temp_attendance")
+      .whereEqualTo("sessionUuid", sessionUuid)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          onError(error)
+          return@addSnapshotListener
+        }
+        val tempAttendance =
+          snapshot?.documents?.mapNotNull { TempAttendance.fromMap(it.data ?: emptyMap()) }
+            ?: emptyList()
+        onUpdate(tempAttendance)
+      }
   }
 
   fun removeFromTempAttendance(
@@ -324,5 +365,24 @@ object FirebaseConn {
         onSuccess(studentIds)
       }
       .addOnFailureListener(onFailure)
+  }
+
+  fun listenToAttendanceRecords(
+    sessionUuid: String,
+    onUpdate: (List<String>) -> Unit,
+    onError: (Exception) -> Unit,
+  ): ListenerRegistration {
+    return firestore
+      .collection("attendance_records")
+      .whereEqualTo("sessionUuid", sessionUuid)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          onError(error)
+          return@addSnapshotListener
+        }
+        val studentIds =
+          snapshot?.documents?.mapNotNull { it["studentId"] as? String } ?: emptyList()
+        onUpdate(studentIds)
+      }
   }
 }

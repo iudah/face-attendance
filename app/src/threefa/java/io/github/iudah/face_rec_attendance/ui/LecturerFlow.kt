@@ -28,7 +28,7 @@ fun LecturerFlow(lecturerId: String, sessionManager: SessionManager) {
           },
           onNavigateToReports = { sessionUuid ->
             currentSessionUuid = sessionUuid
-            currentScreen = LScreen.ReconcileScreen
+            currentScreen = LScreen.ReportScreen
           },
         )
       }

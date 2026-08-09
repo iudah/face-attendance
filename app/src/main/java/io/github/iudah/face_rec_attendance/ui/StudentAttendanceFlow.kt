@@ -1,7 +1,6 @@
 package io.github.iudah.face_rec_attendance.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
@@ -93,7 +92,11 @@ fun StudentAttendanceFlow(
       }
     }
     // Show loading indicator
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Column(
+      modifier = Modifier.fillMaxSize(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
       CircularProgressIndicator()
       Text("Marking attendance...", modifier = Modifier.padding(top = 16.dp))
     }

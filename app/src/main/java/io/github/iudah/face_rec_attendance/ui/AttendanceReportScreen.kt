@@ -13,6 +13,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,19 @@ fun AttendanceReportScreen(sessionUuid: String, modifier: Modifier = Modifier) {
         isLoading = false
       },
     )
+  }
+
+  DisposableEffect(sessionUuid) {
+    val reg =
+      FirebaseConn.listenToAttendanceRecords(
+        sessionUuid,
+        onUpdate = { updatedList ->
+          students = updatedList
+          isLoading = false
+        },
+        onError = { e -> error = e.message },
+      )
+    onDispose { reg.remove() }
   }
 
   Box(modifier = modifier.fillMaxSize()) {

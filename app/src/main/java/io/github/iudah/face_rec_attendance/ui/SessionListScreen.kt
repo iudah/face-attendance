@@ -39,6 +39,18 @@ fun SessionListScreen(
     )
   }
 
+  DisposableEffect(Unit) {
+    val reg =
+      FirebaseConn.listenToSessions(
+        onUpdate = { updatedList ->
+          sessions = updatedList
+          isLoading = false
+        },
+        onError = { e -> error = e.message },
+      )
+    onDispose { reg.remove() }
+  }
+
   Box(modifier = modifier.fillMaxSize()) {
     when {
       isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))

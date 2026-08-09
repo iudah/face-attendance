@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +34,6 @@ fun ReconciliationScreen(sessionUuid: String, modifier: Modifier = Modifier) {
   var tempStudents by remember { mutableStateOf<List<TempAttendance>>(emptyList()) }
   var isLoading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf<String?>(null) }
-  var reconciling by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
     isLoading = true
@@ -48,6 +48,19 @@ fun ReconciliationScreen(sessionUuid: String, modifier: Modifier = Modifier) {
         isLoading = false
       },
     )
+  }
+
+  DisposableEffect(sessionUuid) {
+    val reg =
+      FirebaseConn.listenToTempAttendance(
+        sessionUuid,
+        onUpdate = { updatedList ->
+          tempStudents = updatedList
+          isLoading = false
+        },
+        onError = { e -> error = e.message },
+      )
+    onDispose { reg.remove() }
   }
 
   Box(modifier = modifier.fillMaxSize()) {
@@ -65,22 +78,21 @@ fun ReconciliationScreen(sessionUuid: String, modifier: Modifier = Modifier) {
           items(tempStudents) { student ->
             ReconciliationCard(
               student = student,
-              onAddToPermanent = {
-                reconciling = true
+              onAddToPermanent = { setReconciliation ->
+                setReconciliation(true)
                 FirebaseConn.moveToPermanentAttendance(
                   student.studentId,
                   sessionUuid,
                   onSuccess = {
-                    reconciling = false
+                    setReconciliation(false)
                     tempStudents = tempStudents.filter { it.studentId != student.studentId }
                   },
                   onFailure = { e ->
-                    reconciling = false
+                    setReconciliation(false)
                     error = e.message
                   },
                 )
               },
-              isReconciling = reconciling,
             )
           }
         }
@@ -89,11 +101,10 @@ fun ReconciliationScreen(sessionUuid: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ReconciliationCard(
-  student: TempAttendance,
-  onAddToPermanent: () -> Unit,
-  isReconciling: Boolean,
-) {
+fun ReconciliationCard(student: TempAttendance, onAddToPermanent: ((Boolean) -> Unit) -> Unit) {
+
+  var isReconciling by remember { mutableStateOf(false) }
+
   Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
     Row(
       modifier = Modifier.padding(16.dp),
@@ -104,7 +115,10 @@ fun ReconciliationCard(
         Text("Student: ${student.studentId}")
         Text("Face verified at: ${student.timestamp}")
       }
-      Button(onClick = onAddToPermanent, enabled = !isReconciling) {
+      Button(
+        onClick = { onAddToPermanent({ reconciling -> isReconciling = reconciling }) },
+        enabled = !isReconciling,
+      ) {
         if (isReconciling) CircularProgressIndicator(modifier = Modifier.size(20.dp))
         else Text("Add to permanent")
       }
