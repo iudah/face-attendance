@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun CameraPreview(
+  useBackCamera: Boolean = true,
   isActiveCamera: Boolean = true,
   onFacesDetected: ((List<TrackedFace>) -> Unit)? = null,
   onFacesCropped: ((List<TrackedFace>) -> Unit)? = null,
@@ -137,6 +138,7 @@ fun CameraPreview(
     Box(modifier = Modifier.fillMaxSize()) {
       if (hasPermission) {
         CameraPreviewView(
+          useBackCamera = useBackCamera,
           lifecycleOwner = lifecycleOwner,
           extractor = extractor,
           setEmbeddingEvictor = { callback ->

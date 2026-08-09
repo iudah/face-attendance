@@ -2,12 +2,12 @@ package io.github.iudah.face_rec_attendance.firebase
 
 data class FaceEmbeddingData(
   val studentId: String,
-  val emb_neutral: FloatArray?,
-  val emb_left: FloatArray?,
-  val emb_right: FloatArray?,
-  val emb_up: FloatArray?,
-  val emb_down: FloatArray?,
-  val emb_tilted: FloatArray?,
+  val emb_neutral: FloatArray? = null,
+  val emb_left: FloatArray? = null,
+  val emb_right: FloatArray? = null,
+  val emb_up: FloatArray? = null,
+  val emb_down: FloatArray? = null,
+  val emb_tilted: FloatArray? = null,
 ) {
   fun toMap(): Map<String, Any?> =
     mapOf(

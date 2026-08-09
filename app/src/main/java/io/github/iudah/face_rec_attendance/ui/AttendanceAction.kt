@@ -16,7 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun AttendanceAction(displayActionGroup: @Composable (onSignInButtonReady: () -> Unit) -> Unit) {
+fun AttendanceAction(
+  displayActionGroup: @Composable (onSignInButtonReady: () -> Unit) -> Unit,
+  signInButtonText: String = "Verify",
+  onSignInButtonClick: () -> Unit,
+) {
   var enableSignInButton by remember { mutableStateOf(false) }
 
   Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -25,11 +29,11 @@ fun AttendanceAction(displayActionGroup: @Composable (onSignInButtonReady: () ->
     Spacer(modifier = Modifier.weight(1f))
 
     Button(
-      onClick = { /* perform verification */ },
+      onClick = onSignInButtonClick,
       enabled = enableSignInButton,
       modifier = Modifier.fillMaxWidth(),
     ) {
-      Text("Verify")
+      Text(signInButtonText)
     }
   }
 }

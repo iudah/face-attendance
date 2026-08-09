@@ -42,6 +42,7 @@ fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData, onFaceVerified: () -> Uni
   }
 
   CameraPreview(
+    useBackCamera = false,
     isActiveCamera = isVerifying && !isMatched,
     onFacesDetected = { faces -> },
     onFacesCropped = { crops ->

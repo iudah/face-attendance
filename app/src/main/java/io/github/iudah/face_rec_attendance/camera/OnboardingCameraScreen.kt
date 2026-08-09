@@ -31,6 +31,7 @@ fun OnboardingCameraScreen(studentId: String, onAllPosesCaptured: (FaceEmbedding
   var faceCount by remember { mutableStateOf(0) }
 
   CameraPreview(
+    useBackCamera = false,
     isActiveCamera = !allPosesCaptured,
     onFacesDetected = { faces ->
       ContextCompat.getMainExecutor(context).execute {

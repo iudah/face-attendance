@@ -5,6 +5,7 @@ import android.content.Context
 import android.widget.Toast
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -82,6 +83,7 @@ object FirebaseConn {
           }
       }
       .addOnFailureListener { e ->
+        onResult(null)
         when (e) {
           is FirebaseAuthInvalidUserException -> {
             Toast.makeText(ctx, "Account exists or is disabled.", Toast.LENGTH_SHORT).show()
@@ -152,10 +154,14 @@ object FirebaseConn {
       .document(studentId)
       .get()
       .addOnSuccessListener { doc ->
-        if (doc.exists()) {
-          onSuccess(FaceEmbeddingData.fromMap(doc.data ?: emptyMap()))
-        } else {
-          onSuccess(null)
+        try {
+          if (doc.exists()) {
+            onSuccess(FaceEmbeddingData.fromMap(doc.data ?: emptyMap()))
+          } else {
+            onSuccess(null)
+          }
+        } catch (e: Exception) {
+          onFailure(e)
         }
       }
       .addOnFailureListener(onFailure)
@@ -183,6 +189,140 @@ object FirebaseConn {
       .collection("sessions")
       .add(session.toMap())
       .addOnSuccessListener { doc -> onSuccess(doc.id) }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun updateSessionStatus(
+    sessionUuid: String,
+    isActive: Boolean,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("sessions")
+      .document(sessionUuid)
+      .update("isActive", isActive)
+      .addOnSuccessListener { onSuccess() }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun fetchActiveSessions(
+    onSuccess: (List<AttendanceSession>) -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("sessions")
+      .whereEqualTo("isActive", true)
+      .get()
+      .addOnSuccessListener { snapshot ->
+        val sessions =
+          snapshot.documents.mapNotNull { doc -> AttendanceSession.fromMap(doc.data ?: emptyMap()) }
+        onSuccess(sessions)
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun addToTempAttendance(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    val temp = TempAttendance(studentId, sessionUuid)
+    firestore
+      .collection("temp_attendance")
+      .add(temp.toMap())
+      .addOnSuccessListener { onSuccess() }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun moveToPermanentAttendance(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+
+    val temp = TempAttendance(studentId, sessionUuid)
+
+    firestore
+      .collection("attendance_records")
+      .add(temp.toMap())
+      .addOnSuccessListener {
+        removeFromTempAttendance(studentId, sessionUuid, onSuccess, onFailure)
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun fetchTempAttendance(
+    sessionUuid: String,
+    onSuccess: (List<TempAttendance>) -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("temp_attendance")
+      .whereEqualTo("sessionUuid", sessionUuid)
+      .get()
+      .addOnSuccessListener { snapshot ->
+        val students =
+          snapshot.documents.mapNotNull { doc -> TempAttendance.fromMap(doc.data ?: emptyMap()) }
+        onSuccess(students)
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun removeFromTempAttendance(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("temp_attendance")
+      .whereEqualTo("studentId", studentId)
+      .whereEqualTo("sessionUuid", sessionUuid)
+      .get()
+      .addOnSuccessListener { snapshot ->
+        if (snapshot.isEmpty) {
+          onSuccess()
+          return@addOnSuccessListener
+        }
+
+        val batch = firestore.batch()
+        snapshot.documents.forEach { doc -> batch.delete(doc.reference) }
+        batch.commit().addOnSuccessListener { onSuccess() }.addOnFailureListener(onFailure)
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun saveAttendanceRecord(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    val data =
+      mapOf("studentId" to studentId, "sessionUuid" to sessionUuid, "timestamp" to Timestamp.now())
+    firestore
+      .collection("attendance_records")
+      .add(data)
+      .addOnSuccessListener { onSuccess() }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun fetchAttendanceRecords(
+    sessionUuid: String,
+    onSuccess: (List<String>) -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    firestore
+      .collection("attendance_records")
+      .whereEqualTo("sessionUuid", sessionUuid)
+      .get()
+      .addOnSuccessListener { snapshot ->
+        val studentIds = snapshot.documents.mapNotNull { it["studentId"] as? String }
+        onSuccess(studentIds)
+      }
       .addOnFailureListener(onFailure)
   }
 }

@@ -9,7 +9,12 @@ interface SessionManager {
     onFailure: (Exception) -> Unit,
   )
 
-  fun list() {
-    // Fetch from store?
-  }
+  fun endSession(sessionUuid: String, onSuccess: () -> Unit, onFailure: (Exception) -> Unit)
+
+  fun markAttendance(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  )
 }

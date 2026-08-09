@@ -19,7 +19,8 @@ class ThreeFaSessionManager(
     onSuccess: (String) -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
-    val location = LocationManager.getFilteredLocation() ?: return
+    val location =
+      LocationManager.getFilteredLocation() ?: return onFailure(Exception("Location not available"))
     // If the app reaches this point, the Location must be available
     val (lon, lat) = location
 
@@ -35,5 +36,26 @@ class ThreeFaSessionManager(
       onSuccess = onSuccess,
       onFailure = onFailure,
     )
+  }
+
+  override fun endSession(
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+    BleManager.stopBroadcasting()
+    LocationManager.stopLiveLocation()
+
+    FirebaseConn.updateSessionStatus(sessionUuid, false, onSuccess, onFailure)
+  }
+
+  override fun markAttendance(
+    studentId: String,
+    sessionUuid: String,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit,
+  ) {
+
+    FirebaseConn.saveAttendanceRecord(studentId, sessionUuid, onSuccess, onFailure)
   }
 }

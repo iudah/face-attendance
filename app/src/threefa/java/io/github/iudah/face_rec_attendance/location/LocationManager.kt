@@ -26,20 +26,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 object LocationManager {
 
-  private const val GPS_UPDATING = "GPS fetching location."
-  private const val GPS_FINISHED = "GPS finished fetching location."
-  private const val GPS_MOCK_LOCATION = "GPS is using mock location."
-  private const val GPS_DEVICE_OFF = "GPS device is off."
-  private const val GPS_DEVICE_ON = "GPS device is on."
-  private const val GPS_UNKNOWN = "GPS status is unknown."
-
   private lateinit var locationRequest: LocationRequest
   private lateinit var locationCallback: LocationCallback
   private lateinit var fusedLocClient: FusedLocationProviderClient
   private var gpsResolutionSender: PendingIntent? = null
 
   private var gpsReady = false
-  private var hasLocationPermission = false
   private var isMockLocation = false
   private var hasFirstFix = false
 
@@ -50,8 +42,6 @@ object LocationManager {
 
   private var initialized = false
   private val executor = Executors.newSingleThreadExecutor()
-
-  private lateinit var requestGPS: (PendingIntent) -> Unit
 
   private val _locReadyState = MutableStateFlow(false)
   val locReadyState: StateFlow<Boolean> = _locReadyState

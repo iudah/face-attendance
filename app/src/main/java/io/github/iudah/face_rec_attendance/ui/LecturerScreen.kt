@@ -26,11 +26,15 @@ import io.github.iudah.face_rec_attendance.session.SessionManager
 fun LecturerScreen(
   sessionManager: SessionManager,
   lecturerId: String,
-  modifier: Modifier = Modifier, /* onSessionStarted:(sessionId:String)->Unit*/
+  onNavigateToReconciliation: (/*sessionUuid*/ String) -> Unit = {},
+  onNavigateToReports: (/*sessionUuid*/ String) -> Unit = {},
+  isFaceRecAttApp: Boolean = false,
+  modifier: Modifier = Modifier,
 ) {
   var courseCode by remember { mutableStateOf("") }
   var description by remember { mutableStateOf("") }
   var startCamera by remember { mutableStateOf(false) }
+  var isEnding by remember { mutableStateOf(false) }
   var isStarting by remember { mutableStateOf(false) }
   var sessionStarted by remember { mutableStateOf(false) }
   var sessionId by remember { mutableStateOf<String?>(null) }
@@ -66,8 +70,7 @@ fun LecturerScreen(
                 isStarting = false
                 sessionStarted = true
                 sessionId = id
-                // Load multiface rec
-                startCamera = true
+                // startCamera = isFaceRecAttApp
               },
               onFailure = { e ->
                 isStarting = false
@@ -82,27 +85,56 @@ fun LecturerScreen(
           else Text("Start Session")
         }
         error?.let { Text("Error: $it", color = Color.Red) }
-        sessionId?.let { Text("Session ${if(sessionStarted) "created" else "ended"}: $it", color = Color.Green) }
-        if (sessionStarted) {
-          Button(
-            onClick = {
-              // Load multiface rec
-              startCamera = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-          ) {
+
+        if (isFaceRecAttApp && sessionStarted) {
+          Button(onClick = { startCamera = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Open Camera feed")
           }
-          Button(onClick = { sessionStarted = false }, modifier = Modifier.fillMaxWidth()) {
-            Text("End Session")
+        }
+        if (sessionStarted) {
+          sessionId?.let { id ->
+            Text("Session: $id", color = Color.Green)
+
+            Button(
+              onClick = { onNavigateToReconciliation(id) },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Reconcile Attendance")
+            }
+            Button(onClick = { onNavigateToReports(id) }, modifier = Modifier.fillMaxWidth()) {
+              Text("View Reports")
+            }
+
+            Button(
+              onClick = {
+                isEnding = true
+                sessionManager.endSession(
+                  id,
+                  onSuccess = {
+                    sessionStarted = false
+                    sessionId = null
+                    startCamera = false
+                    isStarting = false
+                    isEnding = false
+                  },
+                  onFailure = { e ->
+                    error = e.message
+                    isEnding = false
+                  },
+                )
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              if (isEnding) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+              else Text("End Session")
+            }
           }
         }
       }
-    else -> {
-      CameraPreview(true)
-      Button(onClick = { startCamera = false }) {
-        Text("Stop Camera" /*Use circle ascribed square*/)
+    else ->
+      if (isFaceRecAttApp) {
+        CameraPreview(isActiveCamera = true)
+        Button(onClick = { startCamera = false }) { Text("Stop Camera") }
       }
-    }
   }
 }

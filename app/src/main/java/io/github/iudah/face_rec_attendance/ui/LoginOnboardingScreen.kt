@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,12 +24,13 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LoginOnboardingScreen(
-  onAction: (user: String, password: String) -> Unit,
+  onAction: (user: String, password: String, onCompleted: () -> Unit) -> Unit,
   isOnboarding: Boolean = false,
   labelText: String = "Matric Number",
 ) {
   var user by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
+  var isAuthing by remember { mutableStateOf(false) }
 
   Column(modifier = Modifier.fillMaxSize()) {
     // Top half – exactly 50% of the screen height
@@ -60,8 +62,15 @@ fun LoginOnboardingScreen(
       // Small space before button
       Spacer(modifier = Modifier.height(12.dp))
 
-      Button(onClick = { onAction(user, password) }, modifier = Modifier.fillMaxWidth(0.6f)) {
-        Text("Auth")
+      Button(
+        onClick = {
+          onAction(user, password, { isAuthing = false })
+          isAuthing = true
+        },
+        modifier = Modifier.fillMaxWidth(0.6f),
+        enabled = !isAuthing,
+      ) {
+        if (isAuthing) CircularProgressIndicator() else Text("Auth")
       }
     }
   }
