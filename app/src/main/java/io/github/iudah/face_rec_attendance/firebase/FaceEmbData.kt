@@ -7,7 +7,7 @@ data class FaceEmbeddingData(
   val emb_right: FloatArray? = null,
   val emb_up: FloatArray? = null,
   val emb_down: FloatArray? = null,
-  val emb_tilted: FloatArray? = null,
+  // val emb_tilted: FloatArray? = null,
 ) {
   fun toMap(): Map<String, Any?> =
     mapOf(
@@ -17,7 +17,7 @@ data class FaceEmbeddingData(
       "emb_right" to emb_right?.toList(),
       "emb_up" to emb_up?.toList(),
       "emb_down" to emb_down?.toList(),
-      "emb_tilted" to emb_tilted?.toList(),
+      // "emb_tilted" to emb_tilted?.toList(),
     )
 
   companion object {
@@ -29,7 +29,7 @@ data class FaceEmbeddingData(
         emb_right = (map["emb_right"] as? List<Float>)?.toFloatArray() ?: null,
         emb_up = (map["emb_up"] as? List<Float>)?.toFloatArray() ?: null,
         emb_down = (map["emb_down"] as? List<Float>)?.toFloatArray() ?: null,
-        emb_tilted = (map["emb_tilted"] as? List<Float>)?.toFloatArray() ?: null,
+        // emb_tilted = (map["emb_tilted"] as? List<Float>)?.toFloatArray() ?: null,
       )
   }
 }

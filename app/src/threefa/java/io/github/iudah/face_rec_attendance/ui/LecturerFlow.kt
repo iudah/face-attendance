@@ -33,8 +33,16 @@ fun LecturerFlow(lecturerId: String, sessionManager: SessionManager) {
         )
       }
 
-    LScreen.ReconcileScreen -> ReconciliationScreen(sessionUuid = currentSessionUuid)
+    LScreen.ReconcileScreen ->
+      ReconciliationScreen(
+        sessionUuid = currentSessionUuid,
+        onNavigateBack = { currentScreen = LScreen.MainScreen },
+      )
 
-    LScreen.ReportScreen -> AttendanceReportScreen(sessionUuid = currentSessionUuid)
+    LScreen.ReportScreen ->
+      AttendanceReportScreen(
+        sessionUuid = currentSessionUuid,
+        onNavigateBack = { currentScreen = LScreen.MainScreen },
+      )
   }
 }

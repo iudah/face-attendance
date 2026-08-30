@@ -41,6 +41,11 @@ object AppPrefs {
     }
   }
 
+  fun isFreshInstall(): Boolean {
+    return prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false) == false &&
+      prefs.getString(KEY_MATRIC_NUMBER, null) == null
+  }
+
   fun clear() {
     prefs.edit().clear().apply()
   }

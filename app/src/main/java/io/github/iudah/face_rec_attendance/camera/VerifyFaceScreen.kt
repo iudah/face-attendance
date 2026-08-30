@@ -50,6 +50,7 @@ fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData, onFaceVerified: () -> Uni
         if (isMatched || !isVerifying) return@execute
         val crop = crops.firstOrNull() ?: return@execute
         val newEmb = crop.embedding ?: return@execute
+        // val newEmb = FaceEmbeddingExtractor.extractEmbedding(crop.face)
 
         val match =
           listOf(
@@ -58,7 +59,7 @@ fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData, onFaceVerified: () -> Uni
               storedEmbData.emb_right,
               storedEmbData.emb_up,
               storedEmbData.emb_down,
-              storedEmbData.emb_tilted,
+              // storedEmbData.emb_tilted,
             )
             .any { storedEmb ->
               storedEmb != null && embeddingCosineSimilarity(storedEmb, newEmb) > 0.6f
@@ -73,6 +74,7 @@ fun VerifyFaceScreen(storedEmbData: FaceEmbeddingData, onFaceVerified: () -> Uni
         }
       }
     },
+    skipEmbExtract = false,
   )
 
   LaunchedEffect(retryTrigger) {

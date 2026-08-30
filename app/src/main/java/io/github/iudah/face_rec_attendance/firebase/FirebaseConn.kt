@@ -58,6 +58,7 @@ object FirebaseConn {
     studentId: String = "dummy",
     password: String = "",
     onResult: (isNewUser: Boolean?) -> Unit,
+    onFailure: () -> Unit,
   ) {
     val email = "$studentId@university.local" // Convert matric to email
     val signInFuture = auth.signInWithEmailAndPassword(email, password)
@@ -84,22 +85,26 @@ object FirebaseConn {
           }
       }
       .addOnFailureListener { e ->
-        onResult(null)
         when (e) {
           is FirebaseAuthInvalidUserException -> {
             Toast.makeText(ctx, "Account exists or is disabled.", Toast.LENGTH_SHORT).show()
+            onResult(false)
           }
           is FirebaseAuthInvalidCredentialsException -> {
             Toast.makeText(ctx, "Wrong password.", Toast.LENGTH_SHORT).show()
+            onResult(false)
           }
           is FirebaseNetworkException -> {
             Toast.makeText(ctx, "Internet failed while sign-in.", Toast.LENGTH_SHORT).show()
+            onResult(null)
           }
           else -> {
             val message = e?.localizedMessage ?: "Authentication failed"
             Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
+            onResult(null)
           }
         }
+        onFailure()
       }
   }
 
@@ -108,6 +113,7 @@ object FirebaseConn {
     studentId: String = "dummy",
     password: String = "",
     onResult: (isNewUser: Boolean?) -> Unit,
+    onFailure: () -> Unit,
   ) {
     val email = "$studentId@university.local" // Convert matric to email
     val signUpFuture = auth.createUserWithEmailAndPassword(email, password)
@@ -120,7 +126,6 @@ object FirebaseConn {
         user = auth.currentUser
         onResult(true)
       } else {
-        onResult(null)
         val exception = authResult.exception
         when (exception) {
           is FirebaseAuthWeakPasswordException -> {
@@ -133,15 +138,18 @@ object FirebaseConn {
           }
           is FirebaseAuthInvalidCredentialsException -> {
             Toast.makeText(ctx, "Weird stuff.", Toast.LENGTH_SHORT).show()
+            onResult(null)
           }
           is FirebaseAuthUserCollisionException -> {
-            onResult(false)
+            signIn(studentId, password, onResult, onFailure)
           }
           else -> {
             val message = exception?.localizedMessage ?: "Authentication failed"
             Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
+            onResult(null)
           }
         }
+        onFailure()
       }
     }
   }
@@ -161,6 +169,25 @@ object FirebaseConn {
             onSuccess(FaceEmbeddingData.fromMap(doc.data ?: emptyMap()))
           } else {
             onSuccess(null)
+          }
+        } catch (e: Exception) {
+          onFailure(e)
+        }
+      }
+      .addOnFailureListener(onFailure)
+  }
+
+  fun isOnboarded(studentId: String, onSuccess: (Boolean) -> Unit, onFailure: (Exception) -> Unit) {
+    firestore
+      .collection("face_embeddings")
+      .document(studentId)
+      .get()
+      .addOnSuccessListener { doc ->
+        try {
+          if (doc.exists()) {
+            onSuccess(true)
+          } else {
+            onSuccess(false)
           }
         } catch (e: Exception) {
           onFailure(e)

@@ -19,6 +19,7 @@ fun SessionListScreen(
   sessionManager: SessionManager,
   onSessionSelected: (AttendanceSession) -> Unit, // ← callback when session chosen
   modifier: Modifier = Modifier,
+  showLocation: Boolean = false,
 ) {
   var sessions by remember { mutableStateOf<List<AttendanceSession>>(emptyList()) }
   var isLoading by remember { mutableStateOf(true) }
@@ -67,7 +68,11 @@ fun SessionListScreen(
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           items(sessions) { session ->
-            SessionCard(session = session, onClick = { onSessionSelected(session) })
+            SessionCard(
+              session = session,
+              onClick = { onSessionSelected(session) },
+              showLocation = showLocation,
+            )
           }
         }
     }
@@ -75,7 +80,7 @@ fun SessionListScreen(
 }
 
 @Composable
-fun SessionCard(session: AttendanceSession, onClick: () -> Unit) {
+fun SessionCard(session: AttendanceSession, onClick: () -> Unit, showLocation: Boolean = false) {
   Card(
     modifier = Modifier.fillMaxWidth().clickable { onClick() },
     elevation = CardDefaults.cardElevation(4.dp),
@@ -83,7 +88,7 @@ fun SessionCard(session: AttendanceSession, onClick: () -> Unit) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Text(session.courseCode, style = MaterialTheme.typography.titleMedium)
       Text("Lecturer: ${session.lecturerId}", style = MaterialTheme.typography.bodySmall)
-      session.location?.let { Text("Location: ${it.latitude}, ${it.longitude}") }
+      if (showLocation) session.location?.let { Text("Location: ${it.latitude}, ${it.longitude}") }
     }
   }
 }

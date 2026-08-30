@@ -1,6 +1,8 @@
 package io.github.iudah.face_rec_attendance.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -9,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
@@ -26,16 +30,18 @@ fun StudentCommonScreen(studentId: String, sessionManager: SessionManager) {
         embData = data
         fetching = false
       },
-      onFailure = {
-        fetching = false
-        if (BuildConfig.SKIP_FACE_REG) {
-          embData = FaceEmbeddingData(studentId = studentId)
-        }
-      },
+      onFailure = { fetching = false },
     )
   }
+  if (BuildConfig.SKIP_FACE_REG && embData == null) {
+    embData = FaceEmbeddingData(studentId = studentId)
+  }
   if (fetching) {
-    Column {
+    Column(
+      modifier = Modifier.fillMaxSize(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
       CircularProgressIndicator()
       Text("Fetching Face Embedding...")
     }
@@ -44,12 +50,13 @@ fun StudentCommonScreen(studentId: String, sessionManager: SessionManager) {
       studentId = studentId,
       sessionManager = sessionManager,
       storedEmbData = embData,
-      threeFaSensorsScreen = { onReady ->
-        ThreeFaSensorsScreen(isLecturer = false, onReady = onReady)
+      threeFaSensorsScreen = { session, onReady ->
+        ThreeFaSensorsScreen(attendanceSession = session, isLecturer = false, onReady = onReady)
       },
       onAttendanceMarked = {
         // Show success message
       },
+      showLocation = true,
     )
   } else {
     Text("Fetching Face Embedding failed")

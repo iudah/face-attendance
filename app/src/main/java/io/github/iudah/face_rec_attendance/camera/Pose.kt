@@ -15,7 +15,7 @@ sealed class Pose(val label: String) {
 
   object LookingDown : Pose("Looking Down")
 
-  object Tilted : Pose("Tilted")
+  // object Tilted : Pose("Tilted")
 }
 
 fun detectPose(eulerX: Float, eulerY: Float, eulerZ: Float): Pose? {
@@ -51,7 +51,7 @@ fun detectPose(eulerX: Float, eulerY: Float, eulerZ: Float): Pose? {
     eulerX < -angleThresholdMin && absY < neutralThreshold && absZ < neutralThreshold ->
       Pose.LookingDown
     // Tilted: roll significant
-    absZ > angleThresholdMin && absX < neutralThreshold && absY < neutralThreshold -> Pose.Tilted
+    // absZ > angleThresholdMin && absX < neutralThreshold && absY < neutralThreshold -> Pose.Tilted
     // Combined angles (e.g., diagonal) – you can ignore or classify as combined
     else -> null
   }

@@ -1,4 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-  <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
-    </style>
+<style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/lasu_logo</item>
+    <item name="android:windowSplashScreenBackground">#EAEAEA</item>
+    <!-- Optional: branding text -->
+    <!--item name="android:windowSplashScreenBrandingImage">@drawable/your_</item-->
+</style>
 </resources>

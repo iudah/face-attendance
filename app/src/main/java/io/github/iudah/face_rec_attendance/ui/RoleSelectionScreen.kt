@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,11 +23,24 @@ import io.github.iudah.face_rec_attendance.utils.UserRole
 fun RoleSelectionScreen(onRoleSelected: (UserRole) -> Unit) {
   Column(modifier = Modifier.fillMaxSize()) {
     // Top half – exactly 50% of the screen height
-    Spacer(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.5f))
+    Column(
+      modifier = Modifier.weight(0.5f).fillMaxWidth(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
+      Text(
+        text = "LASU",
+        style = MaterialTheme.typography.headlineLarge,
+        modifier = Modifier.padding(bottom = 8.dp),
+      )
+      Logo()
+    }
+
+    // Spacer(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.5f))
 
     // Content – starts at the midline
     Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+      modifier = Modifier.weight(0.5f).fillMaxWidth().padding(horizontal = 32.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(0.dp), // no spacing between inputs
     ) {

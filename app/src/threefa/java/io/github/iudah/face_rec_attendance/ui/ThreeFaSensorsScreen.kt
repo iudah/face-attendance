@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.iudah.face_rec_attendance.ble.BleCard
+import io.github.iudah.face_rec_attendance.firebase.AttendanceSession
 import io.github.iudah.face_rec_attendance.location.LocationCard
 
 @Composable
@@ -14,6 +15,7 @@ fun ThreeFaSensorsScreen(
   isLecturer: Boolean = true,
   onReady: () -> Unit,
   modifier: Modifier = Modifier,
+  attendanceSession: AttendanceSession? = null,
 ) {
   var locationReady by remember { mutableStateOf(false) }
   var bleReady by remember { mutableStateOf(false) }
@@ -25,7 +27,12 @@ fun ThreeFaSensorsScreen(
       if (locationReady && bleReady) {
         onSignInButtonReady()
       }
-      LocationCard(onLocationReady = { locationReady = it })
+      LocationCard(
+        isLecturer = isLecturer,
+        targetLat = attendanceSession?.location?.latitude ?: 0.0,
+        targetLon = attendanceSession?.location?.longitude ?: 0.0,
+        onLocationReady = { locationReady = it },
+      )
       BleCard(isLecturer = isLecturer, onBleReady = { bleReady = it })
     },
   )

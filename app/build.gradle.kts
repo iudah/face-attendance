@@ -19,13 +19,14 @@ android {
     versionName = "1.0"
     buildConfigField("Boolean", "TEST_ONE_FACE", "false")
     buildConfigField("Boolean", "TEST_GPS_ORIGIN", "false")
-    buildConfigField("Boolean", "SKIP_FACE_REG", "true")
+    buildConfigField("Boolean", "SKIP_FACE_REG", "false")
+    buildConfigField("Boolean", "BYPASS_LOCATION_REQUIREMENT", "false")
   }
 
   buildTypes {
     debug {
       buildConfigField("Boolean", "TEST_ONE_FACE", "false")
-      buildConfigField("Boolean", "TEST_GPS_ORIGIN", "true")
+      buildConfigField("Boolean", "TEST_GPS_ORIGIN", "false")
       buildConfigField("Boolean", "USE_FIREBASE_EMULATOR", "false")
     }
     release {

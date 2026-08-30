@@ -1,5 +1,6 @@
 package io.github.iudah.face_rec_attendance.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +31,14 @@ import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 import io.github.iudah.face_rec_attendance.firebase.TempAttendance
 
 @Composable
-fun ReconciliationScreen(sessionUuid: String, modifier: Modifier = Modifier) {
+fun ReconciliationScreen(
+  sessionUuid: String,
+  modifier: Modifier = Modifier,
+  onNavigateBack: () -> Unit,
+) {
+
+  BackHandler { onNavigateBack() }
+
   var tempStudents by remember { mutableStateOf<List<TempAttendance>>(emptyList()) }
   var isLoading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf<String?>(null) }

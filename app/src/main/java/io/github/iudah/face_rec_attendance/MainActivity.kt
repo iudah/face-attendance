@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.firebase.auth.FirebaseUser
 import io.github.iudah.face_rec_attendance.camera.OnboardingCameraScreen
 import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
+import io.github.iudah.face_rec_attendance.embedding.FaceEmbeddingExtractor
 import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
 import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 import io.github.iudah.face_rec_attendance.session.SessionManager
@@ -39,10 +42,11 @@ class MainActivity : ComponentActivity() {
     val ctx = this
     val firebaseInitialized = FirebaseConn.initialize(ctx)
     val sessionManager = SessionManagerFactory.create(ctx)
-
+    FaceEmbeddingExtractor.initialize(ctx)
     setContent {
-      AppTheme {
+      AppTheme(dynamicColor = false) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+          BackPressHandler()
           AttendanceApp(
             firebaseInitialized = firebaseInitialized,
             sessionManager = sessionManager,
@@ -85,20 +89,31 @@ fun AttendanceApp(
   val savedRole = AppPrefs.getUserRole()
   val savedOnboarded = AppPrefs.isOnboardingCompleted()
   val savedMatric = AppPrefs.getMatricNumber()
+  val freshInstall = AppPrefs.isFreshInstall()
 
   //  UI state
   var userRole by remember { mutableStateOf(savedRole) }
   var user by remember { mutableStateOf<FirebaseUser?>(null) }
-  var signedUp by remember { mutableStateOf(savedOnboarded && savedMatric != null) }
   var onboarded by remember { mutableStateOf(savedOnboarded) }
-  var isNewUser by remember { mutableStateOf(false) }
+  var signedUp by remember { mutableStateOf(savedOnboarded ?: false) }
+  var enrollOccurred by remember { mutableStateOf(savedOnboarded?:false) }
+  var faceVerified by remember { mutableStateOf(savedOnboarded?:false) }
   var userId by remember { mutableStateOf(savedMatric ?: "") }
   var fetchedEmbeddings by remember { mutableStateOf<FaceEmbeddingData?>(null) }
 
   var currentScreen by remember { mutableStateOf<Screen>(Screen.Loading) }
 
   //  Derive navigation from state
-  LaunchedEffect(firebaseInitialized, user, userRole, isNewUser, onboarded, fetchedEmbeddings) {
+  LaunchedEffect(
+    firebaseInitialized,
+    user,
+    userRole,
+    onboarded,
+    fetchedEmbeddings,
+    signedUp,
+    enrollOccurred,
+    faceVerified,
+  ) {
     if (!firebaseInitialized) {
       // Firebase not ready, stay loading
       currentScreen = Screen.Loading
@@ -133,11 +148,28 @@ fun AttendanceApp(
     }
 
     // Now student flow
-    if (!savedOnboarded && !BuildConfig.SKIP_FACE_REG) {
-      // If new user, go to onboarding (capture face)
-      if (isNewUser) {
+    if (!onboarded && !BuildConfig.SKIP_FACE_REG) {
+      // If not onboard, onboard (capture face)
+      currentScreen = Screen.Onboarding
+    } else {
+      // ---
+      // Student is signed in and has an onboarding status
+      if (!BuildConfig.SKIP_FACE_REG && !enrollOccurred && fetchedEmbeddings != null) {
+        // Face data exists → verify before dashboard
+        currentScreen = Screen.Verification
+      } else if (fetchedEmbeddings == null && !faceVerified && !BuildConfig.SKIP_FACE_REG) {
+        // No face data → go to Onboarding (re‑enroll)
         currentScreen = Screen.Onboarding
       } else {
+        // SKIP_FACE_REG is true or no face data needed → dashboard
+        AppPrefs.setUserRole(UserRole.STUDENT)
+        AppPrefs.setOnboardingCompleted(true)
+        AppPrefs.setMatricNumber(userId)
+        currentScreen = Screen.StudentDashboard
+      }
+      // ---
+
+      /*if (freshInstall && !BuildConfig.SKIP_FACE_REG) {
         // Existing user who hasn't onboarded – verify face
         if (fetchedEmbeddings != null) {
           currentScreen = Screen.Verification
@@ -145,24 +177,23 @@ fun AttendanceApp(
           // Fetch embeddings (will trigger recomposition)
           currentScreen = Screen.Loading
         }
-      }
-    } else {
-      // Onboarding complete -> student dashboard
-      AppPrefs.setUserRole(UserRole.STUDENT)
-      AppPrefs.setOnboardingCompleted(true)
-      AppPrefs.setMatricNumber(userId)
-      currentScreen = Screen.StudentDashboard
+      } else {
+        // Onboarding complete -> student dashboard
+        AppPrefs.setUserRole(UserRole.STUDENT)
+        AppPrefs.setOnboardingCompleted(true)
+        AppPrefs.setMatricNumber(userId)
+        currentScreen = Screen.StudentDashboard
+      }*/
     }
   }
 
   // Firestore fetch trigger for student verification
-  LaunchedEffect(userId, userRole, onboarded, isNewUser) {
+  LaunchedEffect(userId, userRole, onboarded, user, signedUp) {
     if (
       userRole == UserRole.STUDENT &&
-        !onboarded &&
-        !isNewUser &&
         user != null &&
         fetchedEmbeddings == null &&
+        !enrollOccurred &&
         !BuildConfig.SKIP_FACE_REG
     ) {
       FirebaseConn.fetchFaceEmbeddings(
@@ -201,15 +232,29 @@ fun AttendanceApp(
               matric,
               password,
               { isNew ->
-                onCompleted()
                 user = FirebaseConn.getUser()
-                isNewUser = isNew ?: false
-                if (isNew == null) {
-                  Toast.makeText(context, "Sign-Up failed.", Toast.LENGTH_SHORT).show()
-                } else {
-                  signedUp = true
-                }
+                FirebaseConn.isOnboarded(
+                  userId,
+                  onSuccess = { userOnboarded ->
+                    onboarded = userOnboarded
+                    signedUp = true
+                    onCompleted()
+                  },
+                  onFailure = { e ->
+                    Toast.makeText(
+                        context,
+                        "Failed to load onboarding status: ${e.message}",
+                        Toast.LENGTH_SHORT,
+                      )
+                      .show()
+                    // Allow onboarding anyway
+                    onboarded = false
+                    signedUp = true
+                    onCompleted()
+                  },
+                )
               },
+              onCompleted,
             )
           },
         )
@@ -225,13 +270,29 @@ fun AttendanceApp(
               matric,
               password,
               { isNew ->
-                onCompleted()
                 user = FirebaseConn.getUser()
-                isNewUser = isNew ?: false
-                if (isNew == null) {
-                  Toast.makeText(context, "Sign-in failed.", Toast.LENGTH_SHORT).show()
-                }
+                FirebaseConn.isOnboarded(
+                  userId,
+                  onSuccess = { userOnboarded ->
+                    onboarded = userOnboarded
+                    signedUp = true
+                    onCompleted()
+                  },
+                  onFailure = { e ->
+                    Toast.makeText(
+                        context,
+                        "Failed to load onboarding status: ${e.message}",
+                        Toast.LENGTH_SHORT,
+                      )
+                      .show()
+                    // Allow onboarding anyway
+                    onboarded = false
+                    signedUp = true
+                    onCompleted()
+                  },
+                )
               },
+              onCompleted,
             )
           },
         )
@@ -240,16 +301,19 @@ fun AttendanceApp(
       Screen.Onboarding -> {
         OnboardingCameraScreen(
           studentId = userId,
-          onAllPosesCaptured = { faceEmbData ->
+          onAllPosesCaptured = { faceEmbData, onError ->
+            Toast.makeText(context, "Uploading embedding", Toast.LENGTH_SHORT).show()
             FirebaseConn.saveFaceEmbeddings(
               faceEmbData,
               onSuccess = {
                 onboarded = true
-                signedUp = true
+                faceVerified = true
+                enrollOccurred = true
               },
               onFailure = { e ->
                 Toast.makeText(context, "Failed to save face: ${e.message}", Toast.LENGTH_SHORT)
                   .show()
+                onError()
               },
             )
           },
@@ -262,7 +326,8 @@ fun AttendanceApp(
             storedEmbData = fetchedEmbeddings!!,
             onFaceVerified = {
               onboarded = true
-              signedUp = true
+              faceVerified = true
+              enrollOccurred = true
             },
           )
         } else {
@@ -277,6 +342,26 @@ fun AttendanceApp(
       Screen.StudentDashboard -> {
         StudentCommonScreen(studentId = userId, sessionManager = sessionManager)
       }
+    }
+  }
+}
+
+@Composable
+fun BackPressHandler() {
+  var lastBackPressTime by remember { mutableStateOf(0L) }
+  val context = LocalContext.current
+
+  BackHandler {
+    val currentTime = System.currentTimeMillis()
+    if (currentTime - lastBackPressTime < 2000) {
+      // Double press within 2 seconds, close the app
+      if (context is Activity) {
+        context.finishAffinity() // Finishes all activities
+        FaceEmbeddingExtractor.close()
+      }
+    } else {
+      Toast.makeText(context, "Press once more to close", Toast.LENGTH_SHORT).show()
+      lastBackPressTime = currentTime
     }
   }
 }

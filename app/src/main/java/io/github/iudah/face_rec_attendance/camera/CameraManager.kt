@@ -23,7 +23,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 object CameraManager {
   private var cameraProvider: ProcessCameraProvider? = null
   private var isBound = false
-  private val executor = Executors.newSingleThreadExecutor()
+  private val executor = Executors.newFixedThreadPool(3)
 
   private suspend fun getCameraProvider(context: Context): ProcessCameraProvider {
     return suspendCancellableCoroutine { continuation ->
@@ -56,12 +56,19 @@ object CameraManager {
     onFacesDetected: (List<TrackedFace>) -> Unit,
     onFacesCropped: (List<TrackedFace>) -> Unit,
     setEmbeddingEvictor: ((Int) -> Unit) -> Unit,
+    requireLandmark: Boolean = false,
+    skipEmbExtract: Boolean = true,
   ) {
     unbindCamera()
 
-    val analyzer = AttFaceAnalyzer(onFacesDetected, onFacesCropped, extractor)
+    val analyzer =
+      AttFaceAnalyzer(onFacesDetected, onFacesCropped, extractor, requireLandmark, skipEmbExtract)
 
     setEmbeddingEvictor { trackingId -> analyzer.evictEmbedding(trackingId) }
+
+    previewView.post {
+      previewView.getOutputTransform()?.let { analyzer.updatePreviewTransform(it) }
+    }
 
     previewView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
       ContextCompat.getMainExecutor(context).execute {
@@ -73,7 +80,7 @@ object CameraManager {
       }
     }
 
-    val imageSize = Size(720, 1280)
+    val imageSize = Size(480, 640)
     val resolutionSelector =
       ResolutionSelector.Builder()
         .setResolutionStrategy(

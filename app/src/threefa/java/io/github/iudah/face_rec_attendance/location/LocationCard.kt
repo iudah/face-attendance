@@ -12,12 +12,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.ui.ActionCard
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-fun LocationCard(onLocationReady: (Boolean) -> Unit) {
+fun LocationCard(
+  targetLon: Double = 0.0,
+  targetLat: Double = 0.0,
+  onLocationReady: (Boolean) -> Unit,
+  isLecturer: Boolean = false,
+) {
   // Local state (per card)
   var status by remember { mutableStateOf("Initializing...") }
   var isReady by remember { mutableStateOf(false) }
@@ -29,20 +34,9 @@ fun LocationCard(onLocationReady: (Boolean) -> Unit) {
   var retryCounter by remember { mutableStateOf(0) }
   var gpsDeviceOn by remember { mutableStateOf(false) }
   var gpsTimedOut by remember { mutableStateOf(false) }
-  var awaitingGpsFix by remember { mutableStateOf(false) }
+  var awaitingGpsFix by remember { mutableStateOf(true) }
 
-  var targetLon by remember {
-    // Todo: Fetch from fb
-    mutableStateOf(0.0)
-  }
-  var targetLat by remember {
-    // Todo: Fetch from fb
-    mutableStateOf(0.0)
-  }
-  var radius by remember {
-    // Todo: Fetch from fb
-    mutableStateOf(0.0)
-  }
+  var radius by remember { mutableStateOf(20.0) }
 
   val permissionLauncher =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.RequestPermission()) {
@@ -87,39 +81,43 @@ fun LocationCard(onLocationReady: (Boolean) -> Unit) {
       return@LaunchedEffect
     }
 
-    awaitingGpsFix = LocationManager.startLiveLocation()
-    if (!awaitingGpsFix) {
+    if (!LocationManager.startLiveLocation()) {
       isError = true
       status = "Failed to start location."
       return@LaunchedEffect
     }
 
-    if (awaitingGpsFix) {
-      status = "GPS acquiring signal."
-      val GPS_TIMEOUT = 30000L
-      val ready: Boolean =
-        withTimeoutOrNull(GPS_TIMEOUT) {
-          LocationManager.locReadyState.first { it }
-          true
-        } ?: false
+    // Show "acquiring signal" message
+    status = "GPS acquiring signal…"
+    awaitingGpsFix = true
 
-      if (ready) {
-        status = "GPS ready."
-        awaitingGpsFix = false
-        gpsTimedOut = false
-      } else {
-        // If we exited the snapshotFlow because of timeout
-        awaitingGpsFix = false
-        gpsTimedOut = true
+    val GPS_TIMEOUT = 30_000L
+    val ready = withTimeoutOrNull(GPS_TIMEOUT) { LocationManager.awaitLocationReady() }
 
+    awaitingGpsFix = false
+
+    when {
+      ready == null -> { // TIMEOUT
         isError = true
-        status = "GPS timed out."
+        status = "GPS signal timed out. Please move to an open area."
+        gpsTimedOut = true
         retryAction = {
+          // Reset and try again
           isError = false
-          awaitingGpsFix = true
           gpsTimedOut = false
           retryCounter++
         }
+        // Optionally stop location updates to save battery
+        // LocationManager.stopLiveLocation()
+        return@LaunchedEffect
+      }
+      ready == true -> {
+        status = "GPS ready."
+        // Continue with location checks (mock, range, etc.)
+      }
+      else -> { // Should not happen, but handle false
+        isError = true
+        status = "Unexpected error acquiring location."
         return@LaunchedEffect
       }
     }
@@ -146,7 +144,7 @@ fun LocationCard(onLocationReady: (Boolean) -> Unit) {
         val (lon, lat) = location
         status = "Your Coordinates are longitude $lon, latitude $lat"
         val inRange = LocationManager.isWithinRange(targetLon, targetLat, radius)
-        if (!inRange && false) { // Bypass the location requirement
+        if (!isLecturer && !inRange && !BuildConfig.BYPASS_LOCATION_REQUIREMENT) {
           isError = true
           status = "You are far from class. Return and try again."
           retryAction = {

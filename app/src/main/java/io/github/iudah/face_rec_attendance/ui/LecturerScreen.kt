@@ -22,6 +22,28 @@ import androidx.compose.ui.unit.dp
 import io.github.iudah.face_rec_attendance.camera.CameraPreview
 import io.github.iudah.face_rec_attendance.session.SessionManager
 
+object LecturerScreenState {
+  var courseCode = ""
+  var description = ""
+  var startCamera = false
+  var isEnding = false
+  var isStarting = false
+  var sessionStarted = false
+  var sessionId: String? = null
+  var error: String? = null
+
+  fun reset() {
+    courseCode = ""
+    description = ""
+    startCamera = false
+    isEnding = false
+    isStarting = false
+    sessionStarted = false
+    sessionId = null
+    error = null
+  }
+}
+
 @Composable
 fun LecturerScreen(
   sessionManager: SessionManager,
@@ -31,14 +53,25 @@ fun LecturerScreen(
   isFaceRecAttApp: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
-  var courseCode by remember { mutableStateOf("") }
-  var description by remember { mutableStateOf("") }
-  var startCamera by remember { mutableStateOf(false) }
-  var isEnding by remember { mutableStateOf(false) }
-  var isStarting by remember { mutableStateOf(false) }
-  var sessionStarted by remember { mutableStateOf(false) }
-  var sessionId by remember { mutableStateOf<String?>(null) }
-  var error by remember { mutableStateOf<String?>(null) }
+  var courseCode by remember { mutableStateOf(LecturerScreenState.courseCode) }
+  var description by remember { mutableStateOf(LecturerScreenState.description) }
+  var startCamera by remember { mutableStateOf(LecturerScreenState.startCamera) }
+  var isEnding by remember { mutableStateOf(LecturerScreenState.isEnding) }
+  var isStarting by remember { mutableStateOf(LecturerScreenState.isStarting) }
+  var sessionStarted by remember { mutableStateOf(LecturerScreenState.sessionStarted) }
+  var sessionId by remember { mutableStateOf<String?>(LecturerScreenState.sessionId) }
+  var error by remember { mutableStateOf<String?>(LecturerScreenState.error) }
+
+  fun storeState() {
+    LecturerScreenState.courseCode = courseCode
+    LecturerScreenState.description = description
+    LecturerScreenState.startCamera = startCamera
+    LecturerScreenState.isEnding = isEnding
+    LecturerScreenState.isStarting = isStarting
+    LecturerScreenState.sessionStarted = sessionStarted
+    LecturerScreenState.sessionId = sessionId
+    LecturerScreenState.error = error
+  }
 
   when {
     !startCamera ->
@@ -96,12 +129,21 @@ fun LecturerScreen(
             Text("Session: $id", color = Color.Green)
 
             Button(
-              onClick = { onNavigateToReconciliation(id) },
+              onClick = {
+                storeState()
+                onNavigateToReconciliation(id)
+              },
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text("Reconcile Attendance")
             }
-            Button(onClick = { onNavigateToReports(id) }, modifier = Modifier.fillMaxWidth()) {
+            Button(
+              onClick = {
+                storeState()
+                onNavigateToReports(id)
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
               Text("View Reports")
             }
 
@@ -116,6 +158,7 @@ fun LecturerScreen(
                     startCamera = false
                     isStarting = false
                     isEnding = false
+                    LecturerScreenState.reset()
                   },
                   onFailure = { e ->
                     error = e.message

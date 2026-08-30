@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -45,6 +44,8 @@ fun CameraPreview(
   isActiveCamera: Boolean = true,
   onFacesDetected: ((List<TrackedFace>) -> Unit)? = null,
   onFacesCropped: ((List<TrackedFace>) -> Unit)? = null,
+  requireLandmark: Boolean = false,
+  skipEmbExtract: Boolean = true,
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -63,9 +64,6 @@ fun CameraPreview(
   var detectedFacesRects by remember { mutableStateOf<List<TrackedFace>>(emptyList()) }
   val faceCropsData = remember { mutableStateMapOf<Int, TrackedFace>() }
   val extractor = FaceEmbeddingExtractor
-  extractor.initialize(context)
-  DisposableEffect(Unit) { onDispose { extractor.close() } }
-
   // Request cam permission
   val permissionLauncher =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.RequestPermission()) {
@@ -146,6 +144,8 @@ fun CameraPreview(
           },
           onFacesDetected = facesDetectedCallback,
           onFacesCropped = facesCroppedCallback,
+          requireLandmark = requireLandmark,
+          skipEmbExtract = skipEmbExtract,
         )
         FaceOverlay(detectedFacesRects)
 

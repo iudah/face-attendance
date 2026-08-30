@@ -20,6 +20,8 @@ import com.google.android.gms.location.LocationSettingsStatusCodes
 import com.google.android.gms.location.Priority
 import io.github.iudah.face_rec_attendance.utils.haversineDistance
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -45,6 +47,18 @@ object LocationManager {
 
   private val _locReadyState = MutableStateFlow(false)
   val locReadyState: StateFlow<Boolean> = _locReadyState
+
+  private val locationReadyDeferred = CompletableDeferred<Unit>()
+
+  suspend fun awaitLocationReady(): Boolean {
+    if (initialized && gpsReady && numDataPoints > 1) return true
+    return try {
+      locationReadyDeferred.await()
+      true
+    } catch (e: CancellationException) {
+      false
+    }
+  }
 
   private fun onLocStateChanged() {
     val ready = locationReady()
@@ -107,8 +121,8 @@ object LocationManager {
       filteredLon = longitude
 
       onLocStateChanged()
-
       hasFirstFix = true
+      locationReadyDeferred.complete(Unit)
     }
 
     if (numDataPoints > 80) {
@@ -181,7 +195,7 @@ object LocationManager {
   }
 
   fun locationReady(): Boolean {
-    return initialized && (gpsReady) && numDataPoints > 1
+    return initialized && (gpsReady) && numDataPoints >= 1
   }
 
   fun getFilteredLocation(): Pair<Double, Double>? {

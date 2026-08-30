@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.camera.VerifyFaceScreen
 import io.github.iudah.face_rec_attendance.firebase.AttendanceSession
 import io.github.iudah.face_rec_attendance.firebase.FaceEmbeddingData
@@ -24,9 +25,12 @@ fun StudentAttendanceFlow(
   studentId: String,
   sessionManager: SessionManager,
   storedEmbData: FaceEmbeddingData? = null, // only used in 3FA
-  threeFaSensorsScreen: @Composable (onReady: () -> Unit) -> Unit = { onReady -> },
+  threeFaSensorsScreen: @Composable (session: AttendanceSession, onReady: () -> Unit) -> Unit =
+    { session, onReady ->
+    },
   onAttendanceMarked: () -> Unit = {},
   modifier: Modifier = Modifier,
+  showLocation: Boolean = false,
 ) {
   var selectedSession by remember { mutableStateOf<AttendanceSession?>(null) }
   var showSensorsCheck by remember { mutableStateOf(false) }
@@ -46,6 +50,7 @@ fun StudentAttendanceFlow(
           showSensorsCheck = true
         }
       },
+      showLocation = showLocation,
     )
     return
   }
@@ -53,11 +58,18 @@ fun StudentAttendanceFlow(
   // 3FA Sensors Check
   if (showSensorsCheck) {
     threeFaSensorsScreen(
+      selectedSession!!,
       /*onReady =*/ {
-      showSensorsCheck = false
-      showVerifyFace = true
-    })
+        showSensorsCheck = false
+        showVerifyFace = true
+      },
+    )
     return
+  }
+
+  if (BuildConfig.SKIP_FACE_REG) {
+    showVerifyFace = false
+    faceVerified = true
   }
 
   // 3FA Face Verification

@@ -25,6 +25,8 @@ fun CameraPreviewView(
   onFacesDetected: (List<TrackedFace>) -> Unit,
   onFacesCropped: (List<TrackedFace>) -> Unit,
   setEmbeddingEvictor: ((Int) -> Unit) -> Unit,
+  requireLandmark: Boolean = false,
+  skipEmbExtract: Boolean = true,
 ) {
   val context = LocalContext.current
   var previewView by remember { mutableStateOf<PreviewView?>(null) }
@@ -56,6 +58,8 @@ fun CameraPreviewView(
             onFacesDetected,
             onFacesCropped,
             setEmbeddingEvictor,
+            requireLandmark,
+            skipEmbExtract,
           )
         }
       } else {

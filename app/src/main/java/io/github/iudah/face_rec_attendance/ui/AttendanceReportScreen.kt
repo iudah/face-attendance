@@ -1,5 +1,6 @@
 package io.github.iudah.face_rec_attendance.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +26,14 @@ import androidx.compose.ui.unit.dp
 import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 
 @Composable
-fun AttendanceReportScreen(sessionUuid: String, modifier: Modifier = Modifier) {
+fun AttendanceReportScreen(
+  sessionUuid: String,
+  modifier: Modifier = Modifier,
+  onNavigateBack: () -> Unit,
+) {
+
+  BackHandler { onNavigateBack() }
+
   var students by remember { mutableStateOf<List<String>>(emptyList()) }
   var isLoading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf<String?>(null) }
