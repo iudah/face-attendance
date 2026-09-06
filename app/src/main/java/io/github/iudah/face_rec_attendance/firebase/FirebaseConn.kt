@@ -217,19 +217,24 @@ object FirebaseConn {
     firestore
       .collection("sessions")
       .add(session.toMap())
-      .addOnSuccessListener { doc -> onSuccess(doc.id) }
+      .addOnSuccessListener { doc ->
+        doc
+          .update("docId", doc.id)
+          .addOnSuccessListener { onSuccess(doc.id) }
+          .addOnFailureListener(onFailure)
+      }
       .addOnFailureListener(onFailure)
   }
 
   fun updateSessionStatus(
-    sessionUuid: String,
+    sessionId: String,
     isActive: Boolean,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     firestore
       .collection("sessions")
-      .document(sessionUuid)
+      .document(sessionId)
       .update("isActive", isActive)
       .addOnSuccessListener { onSuccess() }
       .addOnFailureListener(onFailure)
@@ -272,11 +277,11 @@ object FirebaseConn {
 
   fun addToTempAttendance(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
-    val temp = TempAttendance(studentId, sessionUuid)
+    val temp = TempAttendance(studentId, sessionId)
     firestore
       .collection("temp_attendance")
       .add(temp.toMap())
@@ -286,30 +291,28 @@ object FirebaseConn {
 
   fun moveToPermanentAttendance(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
 
-    val temp = TempAttendance(studentId, sessionUuid)
+    val temp = TempAttendance(studentId, sessionId)
 
     firestore
       .collection("attendance_records")
       .add(temp.toMap())
-      .addOnSuccessListener {
-        removeFromTempAttendance(studentId, sessionUuid, onSuccess, onFailure)
-      }
+      .addOnSuccessListener { removeFromTempAttendance(studentId, sessionId, onSuccess, onFailure) }
       .addOnFailureListener(onFailure)
   }
 
   fun fetchTempAttendance(
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: (List<TempAttendance>) -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     firestore
       .collection("temp_attendance")
-      .whereEqualTo("sessionUuid", sessionUuid)
+      .whereEqualTo("docId", sessionId)
       .get()
       .addOnSuccessListener { snapshot ->
         val students =
@@ -320,13 +323,13 @@ object FirebaseConn {
   }
 
   fun listenToTempAttendance(
-    sessionUuid: String,
+    sessionId: String,
     onUpdate: (List<TempAttendance>) -> Unit,
     onError: (Exception) -> Unit,
   ): ListenerRegistration {
     return firestore
       .collection("temp_attendance")
-      .whereEqualTo("sessionUuid", sessionUuid)
+      .whereEqualTo("sessionId", sessionId)
       .addSnapshotListener { snapshot, error ->
         if (error != null) {
           onError(error)
@@ -341,14 +344,14 @@ object FirebaseConn {
 
   fun removeFromTempAttendance(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     firestore
       .collection("temp_attendance")
       .whereEqualTo("studentId", studentId)
-      .whereEqualTo("sessionUuid", sessionUuid)
+      .whereEqualTo("sessionId", sessionId)
       .get()
       .addOnSuccessListener { snapshot ->
         if (snapshot.isEmpty) {
@@ -365,12 +368,12 @@ object FirebaseConn {
 
   fun saveAttendanceRecord(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     val data =
-      mapOf("studentId" to studentId, "sessionUuid" to sessionUuid, "timestamp" to Timestamp.now())
+      mapOf("studentId" to studentId, "sessionId" to sessionId, "timestamp" to Timestamp.now())
     firestore
       .collection("attendance_records")
       .add(data)
@@ -379,13 +382,13 @@ object FirebaseConn {
   }
 
   fun fetchAttendanceRecords(
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: (List<String>) -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     firestore
       .collection("attendance_records")
-      .whereEqualTo("sessionUuid", sessionUuid)
+      .whereEqualTo("sessionId", sessionId)
       .get()
       .addOnSuccessListener { snapshot ->
         val studentIds = snapshot.documents.mapNotNull { it["studentId"] as? String }
@@ -395,13 +398,13 @@ object FirebaseConn {
   }
 
   fun listenToAttendanceRecords(
-    sessionUuid: String,
+    sessionId: String,
     onUpdate: (List<String>) -> Unit,
     onError: (Exception) -> Unit,
   ): ListenerRegistration {
     return firestore
       .collection("attendance_records")
-      .whereEqualTo("sessionUuid", sessionUuid)
+      .whereEqualTo("sessionId", sessionId)
       .addSnapshotListener { snapshot, error ->
         if (error != null) {
           onError(error)

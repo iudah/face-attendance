@@ -27,7 +27,7 @@ import io.github.iudah.face_rec_attendance.firebase.FirebaseConn
 
 @Composable
 fun AttendanceReportScreen(
-  sessionUuid: String,
+  sessionId: String,
   modifier: Modifier = Modifier,
   onNavigateBack: () -> Unit,
 ) {
@@ -41,7 +41,7 @@ fun AttendanceReportScreen(
   LaunchedEffect(Unit) {
     isLoading = true
     FirebaseConn.fetchAttendanceRecords(
-      sessionUuid,
+      sessionId,
       onSuccess = { list ->
         students = list
         isLoading = false
@@ -53,10 +53,10 @@ fun AttendanceReportScreen(
     )
   }
 
-  DisposableEffect(sessionUuid) {
+  DisposableEffect(sessionId) {
     val reg =
       FirebaseConn.listenToAttendanceRecords(
-        sessionUuid,
+        sessionId,
         onUpdate = { updatedList ->
           students = updatedList
           isLoading = false

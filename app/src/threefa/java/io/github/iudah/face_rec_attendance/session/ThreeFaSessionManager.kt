@@ -39,23 +39,22 @@ class ThreeFaSessionManager(
   }
 
   override fun endSession(
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
     BleManager.stopBroadcasting()
     LocationManager.stopLiveLocation()
 
-    FirebaseConn.updateSessionStatus(sessionUuid, false, onSuccess, onFailure)
+    FirebaseConn.updateSessionStatus(sessionId, false, onSuccess, onFailure)
   }
 
   override fun markAttendance(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
-
-    FirebaseConn.saveAttendanceRecord(studentId, sessionUuid, onSuccess, onFailure)
+    FirebaseConn.saveAttendanceRecord(studentId, sessionId, onSuccess, onFailure)
   }
 }

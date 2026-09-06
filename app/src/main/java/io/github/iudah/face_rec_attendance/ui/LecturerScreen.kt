@@ -48,8 +48,8 @@ object LecturerScreenState {
 fun LecturerScreen(
   sessionManager: SessionManager,
   lecturerId: String,
-  onNavigateToReconciliation: (/*sessionUuid*/ String) -> Unit = {},
-  onNavigateToReports: (/*sessionUuid*/ String) -> Unit = {},
+  onNavigateToReconciliation: (/*sessionId*/ String) -> Unit = {},
+  onNavigateToReports: (/*sessionId*/ String) -> Unit = {},
   isFaceRecAttApp: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
@@ -61,6 +61,7 @@ fun LecturerScreen(
   var sessionStarted by remember { mutableStateOf(LecturerScreenState.sessionStarted) }
   var sessionId by remember { mutableStateOf<String?>(LecturerScreenState.sessionId) }
   var error by remember { mutableStateOf<String?>(LecturerScreenState.error) }
+  var showSessionList by remember { mutableStateOf(false) }
 
   fun storeState() {
     LecturerScreenState.courseCode = courseCode
@@ -74,7 +75,7 @@ fun LecturerScreen(
   }
 
   when {
-    !startCamera ->
+    !startCamera && !showSessionList ->
       Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -116,6 +117,10 @@ fun LecturerScreen(
         ) {
           if (isStarting) CircularProgressIndicator(modifier = Modifier.size(20.dp))
           else Text("Start Session")
+        }
+        Button(onClick = { showSessionList = true }, enabled = !(isStarting || sessionStarted)) {
+          if (isStarting) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+          else Text("Fetch Sessions")
         }
         error?.let { Text("Error: $it", color = Color.Red) }
 
@@ -174,6 +179,22 @@ fun LecturerScreen(
           }
         }
       }
+
+    !startCamera && showSessionList ->
+      SessionListScreen(
+        studentId = lecturerId,
+        sessionManager = sessionManager,
+        onSessionSelected = { session ->
+          isStarting = false
+          sessionStarted = true
+          sessionId = session.docId
+          courseCode = session.courseCode
+          // description = session.description
+          showSessionList = false
+        },
+        showLocation = false,
+      )
+
     else ->
       if (isFaceRecAttApp) {
         CameraPreview(isActiveCamera = true)

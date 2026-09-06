@@ -91,7 +91,7 @@ fun StudentAttendanceFlow(
       selectedSession?.let { session ->
         sessionManager.markAttendance(
           studentId,
-          session.sessionUuid,
+          session.docId,
           onSuccess = {
             isMarking = false
             onAttendanceMarked()
@@ -104,14 +104,15 @@ fun StudentAttendanceFlow(
       }
     }
     // Show loading indicator
-    Column(
-      modifier = Modifier.fillMaxSize(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-    ) {
-      CircularProgressIndicator()
-      Text("Marking attendance...", modifier = Modifier.padding(top = 16.dp))
-    }
+    if (isMarking)
+      Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+      ) {
+        CircularProgressIndicator()
+        Text("Marking attendance...", modifier = Modifier.padding(top = 16.dp))
+      }
     return
   }
 }

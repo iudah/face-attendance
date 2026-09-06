@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.iudah.face_rec_attendance.BuildConfig
 import io.github.iudah.face_rec_attendance.ui.ActionCard
 import kotlinx.coroutines.delay
 
@@ -116,32 +117,38 @@ fun BleCard(isLecturer: Boolean = true, onBleReady: (Boolean) -> Unit) {
       )
       BleManager.startBroadcasting()
     } else {
-      // Start RSSI scanning
-      BleManager.setCallback(
-        errorCallback = {
-          isError = true
-          status = "Failed to start BLE scan. Restart app to try again."
-          toast(status)
-        },
-        successCallback = {
-          val RSSI_THRESHOLD = -60 // dBm
-          val rssi = BleManager.getRssi()
-          if (rssi > RSSI_THRESHOLD) {
-            isReady = true
-            isError = false
-            status = "Lecturer detected (RSSI: $rssi dBm)"
-          } else {
-            isReady = false
-            status = "Searching for lecturer... (RSSI: $rssi dBm)"
-          }
-          toast(status)
-        },
-      )
-      toast(status)
-      // Can't test yet
-      // scanStarted=true
-      // BleManager.startScan()
-      toast(status)
+      if (BuildConfig.SKIP_RSSI_MATCHING) {
+        isReady = true
+        isError = false
+        status = "Lecturer detected (RSSI: -10 dBm)"
+      } else {
+        // Start RSSI scanning
+        BleManager.setCallback(
+          errorCallback = {
+            isError = true
+            status = "Failed to start BLE scan. Restart app to try again."
+            toast(status)
+          },
+          successCallback = {
+            val RSSI_THRESHOLD = -60 // dBm
+            val rssi = BleManager.getRssi()
+            if (rssi > RSSI_THRESHOLD) {
+              isReady = true
+              isError = false
+              status = "Lecturer detected (RSSI: $rssi dBm)"
+            } else {
+              isReady = false
+              status = "Searching for lecturer... (RSSI: $rssi dBm)"
+            }
+            toast(status)
+          },
+        )
+        toast(status)
+        // Can't test yet
+        // scanStarted=true
+        // BleManager.startScan()
+        toast(status)
+      }
     }
   }
 
@@ -169,7 +176,9 @@ fun BleCard(isLecturer: Boolean = true, onBleReady: (Boolean) -> Unit) {
       if (isLecturer) {
         BleManager.stopBroadcasting()
       } else {
-        BleManager.stopScan()
+        if (!BuildConfig.SKIP_RSSI_MATCHING) {
+          BleManager.stopScan()
+        }
       }
     }
   }

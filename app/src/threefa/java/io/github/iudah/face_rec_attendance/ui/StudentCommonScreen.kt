@@ -23,6 +23,7 @@ fun StudentCommonScreen(studentId: String, sessionManager: SessionManager) {
   // Fetch stored embeddings first
   var embData by remember { mutableStateOf<FaceEmbeddingData?>(null) }
   var fetching by remember { mutableStateOf(true) }
+  var attendanceMarked by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
     FirebaseConn.fetchFaceEmbeddings(
       studentId,
@@ -51,11 +52,10 @@ fun StudentCommonScreen(studentId: String, sessionManager: SessionManager) {
       sessionManager = sessionManager,
       storedEmbData = embData,
       threeFaSensorsScreen = { session, onReady ->
+        attendanceMarked = false
         ThreeFaSensorsScreen(attendanceSession = session, isLecturer = false, onReady = onReady)
       },
-      onAttendanceMarked = {
-        // Show success message
-      },
+      onAttendanceMarked = { attendanceMarked = true },
       showLocation = true,
     )
   } else {

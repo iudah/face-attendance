@@ -10,7 +10,7 @@ import io.github.iudah.face_rec_attendance.session.SessionManager
 @Composable
 fun LecturerFlow(lecturerId: String, sessionManager: SessionManager) {
   var currentScreen by remember { mutableStateOf<LScreen>(LScreen.MainScreen) }
-  var currentSessionUuid by remember { mutableStateOf("") }
+  var currentSessionId by remember { mutableStateOf("") }
 
   var sensorsReady by remember { mutableStateOf(false) }
 
@@ -22,12 +22,12 @@ fun LecturerFlow(lecturerId: String, sessionManager: SessionManager) {
         LecturerScreen(
           lecturerId = lecturerId,
           sessionManager = sessionManager,
-          onNavigateToReconciliation = { sessionUuid ->
-            currentSessionUuid = sessionUuid
+          onNavigateToReconciliation = { sessionId ->
+            currentSessionId = sessionId
             currentScreen = LScreen.ReconcileScreen
           },
-          onNavigateToReports = { sessionUuid ->
-            currentSessionUuid = sessionUuid
+          onNavigateToReports = { sessionId ->
+            currentSessionId = sessionId
             currentScreen = LScreen.ReportScreen
           },
         )
@@ -35,13 +35,13 @@ fun LecturerFlow(lecturerId: String, sessionManager: SessionManager) {
 
     LScreen.ReconcileScreen ->
       ReconciliationScreen(
-        sessionUuid = currentSessionUuid,
+        sessionId = currentSessionId,
         onNavigateBack = { currentScreen = LScreen.MainScreen },
       )
 
     LScreen.ReportScreen ->
       AttendanceReportScreen(
-        sessionUuid = currentSessionUuid,
+        sessionId = currentSessionId,
         onNavigateBack = { currentScreen = LScreen.MainScreen },
       )
   }

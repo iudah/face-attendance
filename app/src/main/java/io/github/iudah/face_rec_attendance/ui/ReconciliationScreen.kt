@@ -32,7 +32,7 @@ import io.github.iudah.face_rec_attendance.firebase.TempAttendance
 
 @Composable
 fun ReconciliationScreen(
-  sessionUuid: String,
+  sessionId: String,
   modifier: Modifier = Modifier,
   onNavigateBack: () -> Unit,
 ) {
@@ -46,7 +46,7 @@ fun ReconciliationScreen(
   LaunchedEffect(Unit) {
     isLoading = true
     FirebaseConn.fetchTempAttendance(
-      sessionUuid,
+      sessionId,
       onSuccess = { list ->
         tempStudents = list
         isLoading = false
@@ -58,10 +58,10 @@ fun ReconciliationScreen(
     )
   }
 
-  DisposableEffect(sessionUuid) {
+  DisposableEffect(sessionId) {
     val reg =
       FirebaseConn.listenToTempAttendance(
-        sessionUuid,
+        sessionId,
         onUpdate = { updatedList ->
           tempStudents = updatedList
           isLoading = false
@@ -90,7 +90,7 @@ fun ReconciliationScreen(
                 setReconciliation(true)
                 FirebaseConn.moveToPermanentAttendance(
                   student.studentId,
-                  sessionUuid,
+                  sessionId,
                   onSuccess = {
                     setReconciliation(false)
                     tempStudents = tempStudents.filter { it.studentId != student.studentId }

@@ -20,7 +20,8 @@ android {
     buildConfigField("Boolean", "TEST_ONE_FACE", "false")
     buildConfigField("Boolean", "TEST_GPS_ORIGIN", "false")
     buildConfigField("Boolean", "SKIP_FACE_REG", "false")
-    buildConfigField("Boolean", "BYPASS_LOCATION_REQUIREMENT", "false")
+    buildConfigField("Boolean", "SKIP_RSSI_MATCHING", "true")
+    buildConfigField("Boolean", "BYPASS_LOCATION_REQUIREMENT", "true")
   }
 
   buildTypes {

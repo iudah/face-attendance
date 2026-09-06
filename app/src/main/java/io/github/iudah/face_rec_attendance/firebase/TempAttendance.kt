@@ -4,14 +4,14 @@ import com.google.firebase.Timestamp
 
 data class TempAttendance(
   val studentId: String,
-  val sessionUuid: String,
+  val docId: String,
   val timestamp: Timestamp = Timestamp.now(),
   val verified: Boolean = true,
 ) {
   fun toMap(): Map<String, Any?> =
     mapOf(
       "studentId" to studentId,
-      "sessionUuid" to sessionUuid,
+      "docId" to docId,
       "timestamp" to timestamp,
       "verified" to verified,
     )
@@ -20,7 +20,7 @@ data class TempAttendance(
     fun fromMap(map: Map<String, Any?>): TempAttendance =
       TempAttendance(
         studentId = map["studentId"] as? String ?: "",
-        sessionUuid = map["sessionUuid"] as? String ?: "",
+        docId = map["docId"] as? String ?: "",
         timestamp = map["timestamp"] as? Timestamp ?: Timestamp.now(),
         verified = map["verified"] as? Boolean ?: true,
       )

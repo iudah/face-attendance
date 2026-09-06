@@ -7,6 +7,7 @@ data class AttendanceSession(
   val sessionUuid: String,
   val courseCode: String,
   val sessionId: Int,
+  val docId: String = "",
   val createdAt: Timestamp = Timestamp.now(),
   val isActive: Boolean,
   val location: LocPoint? = null,
@@ -17,6 +18,7 @@ data class AttendanceSession(
       "sessionUuid" to sessionUuid,
       "courseCode" to courseCode,
       "sessionId" to sessionId,
+      "docId" to docId,
       "createdAt" to createdAt,
       "isActive" to isActive,
       "location" to location?.toMap(),
@@ -30,6 +32,7 @@ data class AttendanceSession(
         courseCode = map["courseCode"] as? String ?: "",
         createdAt = map["createdAt"] as? Timestamp ?: Timestamp.now(),
         sessionId = (map["sessionId"] as? Number)?.toInt() ?: 0,
+        docId = map["docId"] as? String ?: "",
         isActive = map["isActive"] as? Boolean ?: false,
         location =
           LocPoint.fromMap(

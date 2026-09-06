@@ -25,19 +25,19 @@ class FaceRecSessionManager : SessionManager {
   }
 
   override fun endSession(
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
-    FirebaseConn.updateSessionStatus(sessionUuid, false, onSuccess, onFailure)
+    FirebaseConn.updateSessionStatus(sessionId, false, onSuccess, onFailure)
   }
 
   override fun markAttendance(
     studentId: String,
-    sessionUuid: String,
+    sessionId: String,
     onSuccess: () -> Unit,
     onFailure: (Exception) -> Unit,
   ) {
-    FirebaseConn.addToTempAttendance(studentId, sessionUuid, onSuccess, onFailure)
+    FirebaseConn.addToTempAttendance(studentId, sessionId, onSuccess, onFailure)
   }
 }
